@@ -1,0 +1,267 @@
+import "server-only";
+
+import { pool } from "../db";
+import type { AccessUser } from "../auth/permissions";
+import { isAdmin } from "../../config/auth";
+import { loadVisibleProjectIds } from "./access";
+import type { ProjectSourceType } from "../projects/source";
+
+export type ProjectRow = {
+  id: number;
+  name: string;
+  code: string;
+  description: string;
+  status: string;
+  isActive: boolean;
+  sourceType: ProjectSourceType | null;
+  sourceLocation: string | null;
+  createdAt: Date;
+  updatedAt: Date;
+};
+
+const PROJECT_COLUMNS = `p.id, p.name, p.code, p.description, p.status, p.is_active,
+  p.source_type, p.source_location, p.created_at, p.updated_at`;
+
+function mapProject(row: Record<string, unknown>): ProjectRow {
+  return {
+    id: Number(row.id),
+    name: String(row.name),
+    code: String(row.code),
+    description: String(row.description ?? ""),
+    status: String(row.status),
+    isActive: Boolean(row.is_active),
+    sourceType: (row.source_type as ProjectSourceType | null) ?? null,
+    sourceLocation: row.source_location ? String(row.source_location) : null,
+    createdAt: row.created_at as Date,
+    updatedAt: row.updated_at as Date,
+  };
+}
+
+export async function listProjectsForUser(user: AccessUser): Promise<ProjectRow[]> {
+  const visible = await loadVisibleProjectIds(user);
+  if (visible !== null && visible.length === 0) return [];
+
+  const params: unknown[] = [];
+  let where = "WHERE p.is_active = TRUE";
+  if (visible !== null) {
+    params.push(visible);
+    where += ` AND p.id = ANY($${params.length}::bigint[])`;
+  }
+
+  const result = await pool.query(
+    `SELECT ${PROJECT_COLUMNS}
+       FROM projects p
+       ${where}
+      ORDER BY p.name ASC, p.id ASC`,
+    params,
+  );
+  return result.rows.map(mapProject);
+}
+
+export async function getProjectById(
+  user: AccessUser,
+  projectId: number,
+): Promise<ProjectRow | null> {
+  const visible = await loadVisibleProjectIds(user);
+  if (visible !== null && !visible.includes(projectId)) return null;
+
+  const result = await pool.query(
+    `SELECT id, name, code, description, status, is_active,
+            source_type, source_location, created_at, updated_at
+       FROM projects
+      WHERE id = $1 AND is_active = TRUE`,
+    [projectId],
+  );
+  const row = result.rows[0];
+  return row ? mapProject(row) : null;
+}
+
+export async function createProject(input: {
+  organizationId: number;
+  name: string;
+  code: string;
+  description: string;
+  createdBy: string;
+  sourceType?: ProjectSourceType | null;
+  sourceLocation?: string | null;
+}): Promise<ProjectRow> {
+  const result = await pool.query(
+    `INSERT INTO projects (organization_id, name, code, description, created_by, source_type, source_location)
+     VALUES ($1, $2, $3, $4, $5, $6, $7)
+     RETURNING id, name, code, description, status, is_active,
+               source_type, source_location, created_at, updated_at`,
+    [
+      input.organizationId,
+      input.name,
+      input.code,
+      input.description,
+      input.createdBy,
+      input.sourceType ?? null,
+      input.sourceLocation ?? null,
+    ],
+  );
+  return mapProject(result.rows[0]);
+}
+
+export async function updateProject(input: {
+  projectId: number;
+  name: string;
+  code: string;
+  description: string;
+  status: string;
+  sourceType?: ProjectSourceType | null;
+  sourceLocation?: string | null;
+  updateSource?: boolean;
+}): Promise<ProjectRow | null> {
+  const result = await pool.query(
+    `UPDATE projects
+        SET name = $2, code = $3, description = $4, status = $5,
+            source_type = CASE WHEN $6 THEN $7 ELSE source_type END,
+            source_location = CASE WHEN $6 THEN $8 ELSE source_location END,
+            updated_at = now()
+      WHERE id = $1 AND is_active = TRUE
+      RETURNING id, name, code, description, status, is_active,
+                source_type, source_location, created_at, updated_at`,
+    [
+      input.projectId,
+      input.name,
+      input.code,
+      input.description,
+      input.status,
+      Boolean(input.updateSource),
+      input.sourceType ?? null,
+      input.sourceLocation ?? null,
+    ],
+  );
+  const row = result.rows[0];
+  return row ? mapProject(row) : null;
+}
+
+export async function listEnvironments(projectId: number) {
+  const result = await pool.query(
+    `SELECT id, project_id, name, code, description, is_active, created_at
+       FROM environments
+      WHERE project_id = $1 AND is_active = TRUE
+      ORDER BY name ASC, id ASC`,
+    [projectId],
+  );
+  return result.rows.map((row) => ({
+    id: Number(row.id),
+    projectId: Number(row.project_id),
+    name: String(row.name),
+    code: String(row.code),
+    description: String(row.description ?? ""),
+    isActive: Boolean(row.is_active),
+    createdAt: row.created_at as Date,
+  }));
+}
+
+export async function createEnvironment(input: {
+  projectId: number;
+  name: string;
+  code: string;
+  description: string;
+}) {
+  const result = await pool.query(
+    `INSERT INTO environments (project_id, name, code, description)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id, project_id, name, code, description, is_active, created_at`,
+    [input.projectId, input.name, input.code, input.description],
+  );
+  const row = result.rows[0];
+  return {
+    id: Number(row.id),
+    projectId: Number(row.project_id),
+    name: String(row.name),
+    code: String(row.code),
+    description: String(row.description ?? ""),
+    isActive: Boolean(row.is_active),
+    createdAt: row.created_at as Date,
+  };
+}
+
+export async function listModulesForUser(user: AccessUser, projectId: number) {
+  const admin = isAdmin(user.role);
+  const params: unknown[] = [projectId];
+  let access = "";
+  if (!admin) {
+    params.push(user.id);
+    access = `
+      AND (
+        EXISTS (
+          SELECT 1 FROM project_assignments pa
+           WHERE pa.project_id = m.project_id
+             AND pa.assignee_id = $2
+             AND pa.is_active = TRUE
+        )
+        OR EXISTS (
+          SELECT 1 FROM test_assignments ta
+           WHERE ta.module_id = m.id
+             AND ta.assignee_id = $2
+             AND ta.is_active = TRUE
+        )
+      )`;
+  }
+
+  const result = await pool.query(
+    `SELECT m.id, m.project_id, m.name, m.code, m.description, m.is_active, m.created_at
+       FROM modules m
+      WHERE m.project_id = $1 AND m.is_active = TRUE
+      ${access}
+      ORDER BY m.name ASC, m.id ASC`,
+    params,
+  );
+  return result.rows.map((row) => ({
+    id: Number(row.id),
+    projectId: Number(row.project_id),
+    name: String(row.name),
+    code: String(row.code),
+    description: String(row.description ?? ""),
+    isActive: Boolean(row.is_active),
+    createdAt: row.created_at as Date,
+  }));
+}
+
+export async function createModule(input: {
+  projectId: number;
+  name: string;
+  code: string;
+  description: string;
+}) {
+  const result = await pool.query(
+    `INSERT INTO modules (project_id, name, code, description)
+     VALUES ($1, $2, $3, $4)
+     RETURNING id, project_id, name, code, description, is_active, created_at`,
+    [input.projectId, input.name, input.code, input.description],
+  );
+  const row = result.rows[0];
+  return {
+    id: Number(row.id),
+    projectId: Number(row.project_id),
+    name: String(row.name),
+    code: String(row.code),
+    description: String(row.description ?? ""),
+    isActive: Boolean(row.is_active),
+    createdAt: row.created_at as Date,
+  };
+}
+
+export async function getModuleById(moduleId: number) {
+  const result = await pool.query(
+    `SELECT id, project_id, name, code, description, is_active, created_at
+       FROM modules
+      WHERE id = $1 AND is_active = TRUE`,
+    [moduleId],
+  );
+  const row = result.rows[0];
+  if (!row) return null;
+  return {
+    id: Number(row.id),
+    projectId: Number(row.project_id),
+    name: String(row.name),
+    code: String(row.code),
+    description: String(row.description ?? ""),
+    isActive: Boolean(row.is_active),
+    createdAt: row.created_at as Date,
+  };
+}

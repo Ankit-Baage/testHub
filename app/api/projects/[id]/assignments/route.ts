@@ -1,0 +1,97 @@
+import { NextResponse } from "next/server";
+import { requireApiAdmin, requireApiUser } from "../../../../../lib/auth/api";
+import { isAdmin } from "../../../../../config/auth";
+import { getProjectById } from "../../../../../lib/data/projects";
+import {
+  listProjectAssignmentsForProject,
+  listModuleAssignmentsForProject,
+  upsertProjectAssignment,
+  upsertModuleAssignment,
+} from "../../../../../lib/data/assignments";
+import { recordActivity } from "../../../../../lib/data/activity";
+import { pool } from "../../../../../lib/db";
+import { parseId, parseOptionalDate, parseText } from "../../_validation";
+import { assignmentStatuses } from "../../../../../lib/data/types";
+
+type Ctx = { params: Promise<{ id: string }> };
+function parseIdParam(id: string) {
+  return /^\d+$/.test(id) && Number(id) > 0 ? Number(id) : null;
+}
+
+export async function GET(_request: Request, ctx: Ctx) {
+  const result = await requireApiUser();
+  if (result.error) return result.error;
+  const { id } = await ctx.params;
+  const projectId = parseIdParam(id);
+  if (!projectId) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  const project = await getProjectById(result.user, projectId);
+  if (!project) return NextResponse.json({ error: "Not found." }, { status: 404 });
+
+  if (!isAdmin(result.user.role)) {
+    // Testers see only their own assignments for this project.
+    const [projectAssignments, moduleAssignments] = await Promise.all([
+      listProjectAssignmentsForProject(projectId),
+      listModuleAssignmentsForProject(projectId),
+    ]);
+    return NextResponse.json({
+      projectAssignments: projectAssignments.filter((a) => a.assigneeId === result.user.id),
+      moduleAssignments: moduleAssignments.filter((a) => a.assigneeId === result.user.id),
+    });
+  }
+
+  const [projectAssignments, moduleAssignments] = await Promise.all([
+    listProjectAssignmentsForProject(projectId),
+    listModuleAssignmentsForProject(projectId),
+  ]);
+  return NextResponse.json({ projectAssignments, moduleAssignments });
+}
+
+export async function POST(request: Request, ctx: Ctx) {
+  const result = await requireApiAdmin();
+  if (result.error) return result.error;
+  const { id } = await ctx.params;
+  const projectId = parseIdParam(id);
+  if (!projectId) return NextResponse.json({ error: "Not found." }, { status: 404 });
+
+  let body: unknown;
+  try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 }); }
+  const input = (body ?? {}) as Record<string, unknown>;
+  try {
+    const scope = parseText(input.scope, "scope", 20);
+    const assigneeId = parseId(input.assigneeId, "assigneeId");
+    const status = parseText(input.status, "status", 30) as (typeof assignmentStatuses)[number];
+    if (!assignmentStatuses.includes(status)) return NextResponse.json({ error: "status is invalid." }, { status: 400 });
+    const dueDate = parseOptionalDate(input.dueDate);
+    const note = parseText(input.note, "note", 2000, false);
+
+    const assignee = await pool.query("SELECT id FROM users WHERE id = $1 AND role = 'tester' AND is_active = TRUE", [assigneeId]);
+    if (assignee.rowCount === 0) return NextResponse.json({ error: "Select an active tester." }, { status: 400 });
+    const project = await pool.query("SELECT id FROM projects WHERE id = $1 AND is_active = TRUE", [projectId]);
+    if (project.rowCount === 0) return NextResponse.json({ error: "Project not found." }, { status: 404 });
+
+    if (scope === "PROJECT") {
+      const assignmentId = await upsertProjectAssignment({
+        projectId, assigneeId, assignedBy: Number(result.user.id), status, dueDate, note,
+      });
+      await recordActivity(pool, { actorId: result.user.id, entityType: "project_assignment", entityId: assignmentId, action: "project_assignment.saved", details: { projectId, assigneeId, status, source: "api" } });
+      return NextResponse.json({ assignmentId }, { status: 201 });
+    }
+
+    if (scope === "MODULE") {
+      const moduleId = parseId(input.moduleId, "moduleId");
+      const mod = await pool.query("SELECT id FROM modules WHERE id = $1 AND project_id = $2 AND is_active = TRUE", [moduleId, projectId]);
+      if (mod.rowCount === 0) return NextResponse.json({ error: "Module not found in this project." }, { status: 400 });
+      const assignmentId = await upsertModuleAssignment({
+        projectId, moduleId, assigneeId, assignedBy: Number(result.user.id), status, dueDate, note,
+      });
+      await recordActivity(pool, { actorId: result.user.id, entityType: "test_assignment", entityId: assignmentId, action: "module_assignment.saved", details: { projectId, moduleId, assigneeId, status, source: "api" } });
+      return NextResponse.json({ assignmentId }, { status: 201 });
+    }
+
+    return NextResponse.json({ error: "scope must be PROJECT or MODULE." }, { status: 400 });
+  } catch (error) {
+    const pg = error as { code?: string };
+    if (pg.code === "23503") return NextResponse.json({ error: "Related record not found." }, { status: 400 });
+    return NextResponse.json({ error: error instanceof Error ? error.message : "Invalid request." }, { status: 400 });
+  }
+}

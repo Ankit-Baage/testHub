@@ -6,21 +6,52 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "typecheck": "next typegen && tsc --noEmit",
+    "test": "vitest run",
+    "test:e2e": "playwright test",
+    "test:e2e:smoke": "playwright test tests/e2e/smoke.spec.ts",
+    "test:e2e:a11y": "playwright test tests/e2e/a11y.spec.ts",
+    "test:e2e:links": "playwright test tests/e2e/links.spec.ts",
+    "test:e2e:security": "playwright test tests/e2e/security.spec.ts",
+    "test:e2e:install": "playwright install chromium",
+    "audit:prod": "npm audit --omit=dev --audit-level=high",
+    "gate:static": "npm run lint && npm run typecheck && npm run test && npm run build",
+    "gate:minimum": "npm run gate:static && npm run audit:prod && npm run test:e2e",
+    "db:setup": "node db/scripts/setup-local-database.mjs",
+    "auth:setup": "node scripts/setup-local-auth.mjs",
+    "hash-password": "node scripts/hash-password.mjs",
+    "seed:local-tester": "node db/scripts/seed-local-tester.mjs",
+    "worker": "node worker/run-worker.mjs",
+    "dev:worker": "node --watch worker/run-worker.mjs",
+    "push-local-run": "node scripts/push-local-run.mjs"
   },
   "dependencies": {
+    "@tanstack/react-table": "^9.3.8",
+    "bcryptjs": "^3.0.3",
+    "bullmq": "^6.7.15",
+    "dotenv": "^18.0.10",
+    "ioredis": "^6.2.0",
+    "lucide-react": "^1.94.0",
     "next": "16.5.3",
+    "next-auth": "^5.0.0-beta.32",
+    "pg": "^8.23.1",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "server-only": "^0.0.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "^4.14.1",
+    "@playwright/test": "^1.66.1",
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
     "eslint-config-next": "16.5.3",
     "tailwindcss": "4.3.3",
-    "typescript": "^5"
+    "typescript": "^5",
+    "vitest": "^3.2.7"
   }
 }
