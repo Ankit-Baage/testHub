@@ -82,13 +82,13 @@ export function NavLink({ href, label, icon, onNavigate }: Props) {
       {active && (
         <span
           aria-hidden="true"
-          className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-gradient-to-b from-brand to-accent"
+          className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-brand"
         />
       )}
       <span
         className={
           active
-            ? "grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-brand to-accent text-white shadow-sm shadow-brand/25"
+            ? "grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-brand text-white shadow-2xs"
             : "grid h-7 w-7 shrink-0 place-items-center rounded-lg bg-surface-2 text-muted transition group-hover:bg-soft group-hover:text-brand"
         }
       >

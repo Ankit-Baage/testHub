@@ -79,7 +79,7 @@ export function AppShell({
       {/* Desktop persistent left sidebar (lg+) */}
       <aside
         aria-label="Sidebar navigation"
-        className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-64 lg:shrink-0 lg:flex-col lg:border-r lg:border-line lg:bg-surface/95 lg:backdrop-blur"
+        className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[268px] lg:shrink-0 lg:flex-col lg:border-r lg:border-line lg:bg-surface/95 lg:backdrop-blur"
       >
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-line px-5">
           <Link

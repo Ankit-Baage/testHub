@@ -12,7 +12,7 @@ export function PageHeader({ title, description, icon: Icon, actions }: Props) {
     <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
       <div className="flex min-w-0 items-start gap-3">
         {Icon && (
-          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-gradient-to-br from-brand to-accent text-white shadow-sm">
+          <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-soft text-brand ring-1 ring-brand/15 shadow-2xs">
             <Icon className="h-5 w-5" aria-hidden="true" />
           </span>
         )}
