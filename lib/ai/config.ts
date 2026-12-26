@@ -38,8 +38,15 @@ export function readAiConfig(env: Record<string, string | undefined> = process.e
   } catch {
     return null;
   }
-  if (url.protocol !== "http:" || url.username || url.password || url.pathname !== "/") return null;
-  if (!LOOPBACK_HOSTS.has(normalizeHost(url.hostname))) return null;
+  const allowRemote = env.TESTHUB_AI_ALLOW_REMOTE === "true";
+  if (allowRemote) {
+    if ((url.protocol !== "https:" && url.protocol !== "http:") || url.username || url.password) {
+      return null;
+    }
+  } else {
+    if (url.protocol !== "http:" || url.username || url.password || url.pathname !== "/") return null;
+    if (!LOOPBACK_HOSTS.has(normalizeHost(url.hostname))) return null;
+  }
 
   const timeoutRaw = Number(env.TESTHUB_AI_TIMEOUT_MS ?? "");
   const timeoutMs = Number.isFinite(timeoutRaw) && timeoutRaw > 0

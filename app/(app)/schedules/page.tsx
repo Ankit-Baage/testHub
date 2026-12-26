@@ -37,14 +37,23 @@ async function SchedulesContent({ searchParams }: Props) {
     listSchedulesForUser(user, projectId ?? undefined),
   ]);
   const allowedCommands = admin ? getAllowedRunCommands() : [];
+  const workerEnabled = Boolean(process.env.REDIS_URL?.trim());
 
   return (
     <main className="space-y-6">
       <PageHeader
         title="Scheduled runs"
-        description="Local schedules enqueue real runs through the existing allowlisted queue. The worker process must be running for schedules to fire. No external CI or fabricated results."
+        description="Scheduled runs trigger allowlisted test suites or CI webhook pipelines."
         icon={CalendarClock}
       />
+      {!workerEnabled && (
+        <div className="ui-card ui-card-info p-4 text-sm text-ink">
+          <p className="font-semibold">Cloud Serverless Mode</p>
+          <p className="mt-1 text-xs text-muted">
+            For recurring automated tests on Vercel, schedule a GitHub Actions <code className="rounded bg-surface px-1 py-0.5">cron</code> workflow that posts results to <code className="rounded bg-surface px-1 py-0.5">/api/webhooks/ci</code>.
+          </p>
+        </div>
+      )}
 
       <section className="ui-card p-4">
         <h2 className="font-medium">Filters</h2>

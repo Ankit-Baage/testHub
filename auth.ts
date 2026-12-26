@@ -16,6 +16,7 @@ function rateLimitKey(email: string, request?: Request) {
 }
 
 export const { handlers, signIn, signOut, auth } = NextAuth({
+  trustHost: true,
   session: {
     strategy: authSession.strategy,
     maxAge: authSession.maxAgeSeconds,

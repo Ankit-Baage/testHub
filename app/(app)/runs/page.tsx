@@ -20,14 +20,23 @@ const columns: RecordColumn[] = [
 async function RunsContent() {
   const user = await requireUser();
   const runs = await listRunsForUser(user);
+  const workerEnabled = Boolean(process.env.REDIS_URL?.trim());
 
   return (
     <main className="space-y-6">
       <PageHeader
         title="Automated runs"
-        description="Real run records queued by admins and processed by the separate worker. No fake results."
+        description="Test runs ingested from CI webhooks, local push-runner scripts, or queued workers."
         icon={PlayCircle}
       />
+      {!workerEnabled && (
+        <div className="ui-card ui-card-info p-4 text-sm text-ink">
+          <p className="font-semibold">Cloud Serverless Mode</p>
+          <p className="mt-1 text-xs text-muted">
+            Runs from local projects (<code className="rounded bg-surface px-1 py-0.5">npm run push-local-run</code>) and GitHub Actions are recorded here automatically via <code className="rounded bg-surface px-1 py-0.5">/api/webhooks/ci</code>.
+          </p>
+        </div>
+      )}
       <div className="animate-enter">
         <RecordTable
           rows={runs.map((run) => ({

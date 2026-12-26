@@ -39,7 +39,7 @@ type LocalResponse =
 
 type RunMode = "GIT" | "LOCAL";
 
-export function RepoRunForm() {
+export function RepoRunForm({ localRootsEnabled = false }: { localRootsEnabled?: boolean }) {
   const [mode, setMode] = useState<RunMode>("GIT");
   const [repoUrl, setRepoUrl] = useState("");
   const [branches, setBranches] = useState<Branch[]>([]);
@@ -165,20 +165,22 @@ export function RepoRunForm() {
           type="button"
           aria-pressed={mode === "GIT"}
           onClick={() => switchMode("GIT")}
-          className={mode === "GIT" ? "ui-btn-primary" : "ui-btn-secondary"}
+          className={mode === "GIT" ? "ui-btn" : "ui-btn-secondary"}
         >
           <Link2 className="h-4 w-4" aria-hidden="true" />
           Git URL
         </button>
-        <button
-          type="button"
-          aria-pressed={mode === "LOCAL"}
-          onClick={() => switchMode("LOCAL")}
-          className={mode === "LOCAL" ? "ui-btn-primary" : "ui-btn-secondary"}
-        >
-          <FolderOpen className="h-4 w-4" aria-hidden="true" />
-          Local folder
-        </button>
+        {localRootsEnabled && (
+          <button
+            type="button"
+            aria-pressed={mode === "LOCAL"}
+            onClick={() => switchMode("LOCAL")}
+            className={mode === "LOCAL" ? "ui-btn" : "ui-btn-secondary"}
+          >
+            <FolderOpen className="h-4 w-4" aria-hidden="true" />
+            Local folder
+          </button>
+        )}
       </div>
 
       {mode === "GIT" ? (

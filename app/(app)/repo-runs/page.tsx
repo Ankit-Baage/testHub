@@ -14,16 +14,27 @@ export const metadata = { title: "Repo Test Runs — TestHub" };
 async function RepoRunsContent() {
   const user = await requireUser();
   const runs = await listRepoRunsForUser(user, 50);
+  const workerEnabled = Boolean(process.env.REDIS_URL?.trim());
+  const localRootsEnabled = Boolean(process.env.TESTHUB_LOCAL_PROJECT_ROOTS?.trim());
 
   return (
     <main className="space-y-6">
       <PageHeader
         title="Repository test runs"
-        description="Run the Test Hub minimum gate and the project’s own tests from a trusted Git URL or an allowed local folder. Step logs and report folders are stored for every run."
+        description="Run and track project test suites from GitHub repositories or local workstation push runs."
         icon={GitBranch}
       />
 
-      <RepoRunForm />
+      {!workerEnabled && (
+        <div className="ui-card ui-card-info p-4 text-sm text-ink">
+          <p className="font-semibold">Cloud Mode — No Local Folder Storage Required</p>
+          <p className="mt-1 text-xs text-muted">
+            To test a local project without uploading folders, run <code className="rounded bg-surface px-1 py-0.5">npm run push-local-run -- --url &lt;VERCEL_URL&gt; --project &lt;ID&gt; --secret &lt;WEBHOOK_SECRET&gt; --cmd &quot;npm test&quot;</code> on your machine, or trigger tests from GitHub Actions via <code className="rounded bg-surface px-1 py-0.5">/api/webhooks/ci</code>.
+          </p>
+        </div>
+      )}
+
+      <RepoRunForm localRootsEnabled={localRootsEnabled} />
 
       <section className="animate-enter space-y-3">
         <div className="flex items-center justify-between gap-3">
