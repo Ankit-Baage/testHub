@@ -284,16 +284,16 @@ async function ProjectDetailContent({ params }: Props) {
               <div className="mt-4 overflow-x-auto">
                 <table className="ui-table">
                   <thead className="text-muted">
-                    <tr><th className="py-2 pr-3">Tester</th><th className="py-2 pr-3">Status</th><th className="py-2 pr-3">Due</th><th className="py-2">Actions</th></tr>
+                    <tr><th className="py-2 pr-3 text-center">Tester</th><th className="py-2 pr-3 text-center">Status</th><th className="py-2 pr-3 text-center">Due</th><th className="py-2 text-center">Actions</th></tr>
                   </thead>
                   <tbody>
                     {activeProjectAssignments.map((a) => (
                       <tr key={a.id} className="border-t align-top">
-                        <td className="py-2 pr-3"><div>{a.assigneeName}</div><div className="text-xs text-muted">{a.assigneeEmail}</div></td>
-                        <td className="py-2 pr-3"><StatusBadge value={a.status} label={formatStatus(a.status)} /></td>
-                        <td className="py-2 pr-3">{a.dueDate ?? "—"}</td>
-                        <td className="py-2">
-                          <div className="flex flex-wrap items-center gap-2">
+                        <td className="py-2 pr-3 text-center"><div>{a.assigneeName}</div><div className="text-xs text-muted">{a.assigneeEmail}</div></td>
+                        <td className="py-2 pr-3 text-center"><StatusBadge value={a.status} label={formatStatus(a.status)} /></td>
+                        <td className="py-2 pr-3 text-center">{a.dueDate ?? "—"}</td>
+                        <td className="py-2 text-center">
+                          <div className="flex flex-wrap items-center justify-center gap-2">
                             <AssignmentStatusModal
                               action={updateProjectAssignmentStatusAction}
                               assignmentId={a.id}
@@ -338,17 +338,17 @@ async function ProjectDetailContent({ params }: Props) {
               <div className="mt-4 overflow-x-auto">
                 <table className="ui-table">
                   <thead className="text-muted">
-                    <tr><th className="py-2 pr-3">Module</th><th className="py-2 pr-3">Tester</th><th className="py-2 pr-3">Status</th><th className="py-2 pr-3">Due</th><th className="py-2">Actions</th></tr>
+                    <tr><th className="py-2 pr-3 text-center">Module</th><th className="py-2 pr-3 text-center">Tester</th><th className="py-2 pr-3 text-center">Status</th><th className="py-2 pr-3 text-center">Due</th><th className="py-2 text-center">Actions</th></tr>
                   </thead>
                   <tbody>
                     {activeModuleAssignments.map((a) => (
                       <tr key={a.id} className="border-t align-top">
-                        <td className="py-2 pr-3">{a.moduleName}<div className="text-xs text-muted">{a.moduleCode}</div></td>
-                        <td className="py-2 pr-3"><div>{a.assigneeName}</div><div className="text-xs text-muted">{a.assigneeEmail}</div></td>
-                        <td className="py-2 pr-3"><StatusBadge value={a.status} label={formatStatus(a.status)} /></td>
-                        <td className="py-2 pr-3">{a.dueDate ?? "—"}</td>
-                        <td className="py-2">
-                          <div className="flex flex-wrap items-center gap-2">
+                        <td className="py-2 pr-3 text-center">{a.moduleName}<div className="text-xs text-muted">{a.moduleCode}</div></td>
+                        <td className="py-2 pr-3 text-center"><div>{a.assigneeName}</div><div className="text-xs text-muted">{a.assigneeEmail}</div></td>
+                        <td className="py-2 pr-3 text-center"><StatusBadge value={a.status} label={formatStatus(a.status)} /></td>
+                        <td className="py-2 pr-3 text-center">{a.dueDate ?? "—"}</td>
+                        <td className="py-2 text-center">
+                          <div className="flex flex-wrap items-center justify-center gap-2">
                             <AssignmentStatusModal
                               action={updateModuleAssignmentStatusAction}
                               assignmentId={a.id}
@@ -385,17 +385,17 @@ async function ProjectDetailContent({ params }: Props) {
             <table className="ui-table">
               <thead className="text-muted">
                 <tr>
-                  <th className="py-2 pr-4">Title</th><th className="py-2 pr-4">Module</th><th className="py-2 pr-4">Type</th><th className="py-2 pr-4">Status</th><th className="py-2">Updated</th>
+                  <th className="py-2 pr-4 text-center">Title</th><th className="py-2 pr-4 text-center">Module</th><th className="py-2 pr-4 text-center">Type</th><th className="py-2 pr-4 text-center">Status</th><th className="py-2 text-center">Updated</th>
                 </tr>
               </thead>
               <tbody>
                 {testCases.slice(0, 20).map((tc) => (
                   <tr key={tc.id} className="border-t">
-                    <td className="py-2 pr-4"><Link href={`/test-cases/${tc.id}`} className="underline">{tc.title}</Link></td>
-                    <td className="py-2 pr-4 text-muted">{tc.moduleName}</td>
-                    <td className="py-2 pr-4">{tc.testType}</td>
-                    <td className="py-2 pr-4">{tc.status}</td>
-                    <td className="py-2 text-muted">{tc.updatedAt.toISOString().slice(0, 10)}</td>
+                    <td className="py-2 pr-4 text-center"><Link href={`/test-cases/${tc.id}`} className="underline">{tc.title}</Link></td>
+                    <td className="py-2 pr-4 text-muted text-center">{tc.moduleName}</td>
+                    <td className="py-2 pr-4 text-center">{tc.testType}</td>
+                    <td className="py-2 pr-4 text-center">{tc.status}</td>
+                    <td className="py-2 text-muted text-center">{tc.updatedAt.toISOString().slice(0, 10)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -599,14 +599,14 @@ async function ProjectDetailContent({ params }: Props) {
         ) : (
           <div className="mt-4 overflow-x-auto">
             <table className="ui-table">
-              <thead className="text-muted"><tr><th className="py-2 pr-4">Run</th><th className="py-2 pr-4">Status</th><th className="py-2 pr-4">Command</th><th className="py-2">Created</th></tr></thead>
+              <thead className="text-muted"><tr><th className="py-2 pr-4 text-center">Run</th><th className="py-2 pr-4 text-center">Status</th><th className="py-2 pr-4 text-center">Command</th><th className="py-2 text-center">Created</th></tr></thead>
               <tbody>
                 {runs.map((run) => (
                   <tr key={run.id} className="border-t">
-                    <td className="py-2 pr-4"><Link href={`/runs/${run.id}`} className="underline">#{run.id} {run.name}</Link></td>
-                    <td className="py-2 pr-4">{run.status}</td>
-                    <td className="py-2 pr-4 text-muted">{run.commandLabel || "—"}</td>
-                    <td className="py-2 text-muted">{run.createdAt.toISOString().slice(0, 19).replace("T", " ")}</td>
+                    <td className="py-2 pr-4 text-center"><Link href={`/runs/${run.id}`} className="underline">#{run.id} {run.name}</Link></td>
+                    <td className="py-2 pr-4 text-center">{run.status}</td>
+                    <td className="py-2 pr-4 text-muted text-center">{run.commandLabel || "—"}</td>
+                    <td className="py-2 text-muted text-center">{run.createdAt.toISOString().slice(0, 19).replace("T", " ")}</td>
                   </tr>
                 ))}
               </tbody>
@@ -626,23 +626,23 @@ async function ProjectDetailContent({ params }: Props) {
             <table className="ui-table">
               <thead className="text-muted">
                 <tr>
-                  <th className="py-2 pr-4">Policy</th>
-                  <th className="py-2 pr-4">Type</th>
-                  <th className="py-2 pr-4">Status</th>
-                  <th className="py-2">Reason</th>
+                  <th className="py-2 pr-4 text-center">Policy</th>
+                  <th className="py-2 pr-4 text-center">Type</th>
+                  <th className="py-2 pr-4 text-center">Status</th>
+                  <th className="py-2 text-center">Reason</th>
                 </tr>
               </thead>
               <tbody>
                 {gateEvaluations.map((g) => (
                   <tr key={g.policyId} className="border-t">
-                    <td className="py-2 pr-4">{g.name}{!g.enabled ? <span className="text-muted"> (disabled)</span> : ""}</td>
-                    <td className="py-2 pr-4 text-muted">{qualityGateTypeLabel(g.policyType)}</td>
-                    <td className="py-2 pr-4">
+                    <td className="py-2 pr-4 text-center">{g.name}{!g.enabled ? <span className="text-muted"> (disabled)</span> : ""}</td>
+                    <td className="py-2 pr-4 text-muted text-center">{qualityGateTypeLabel(g.policyType)}</td>
+                    <td className="py-2 pr-4 text-center">
                       <span className={g.status === "PASS" ? "text-success" : g.status === "FAIL" ? "text-danger" : "text-muted"}>
                         {g.status}
                       </span>
                     </td>
-                    <td className="py-2 text-muted">{g.reason}</td>
+                    <td className="py-2 text-muted text-center">{g.reason}</td>
                   </tr>
                 ))}
               </tbody>
