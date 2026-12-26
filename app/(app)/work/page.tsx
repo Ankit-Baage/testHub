@@ -1,13 +1,15 @@
 import Link from "next/link";
+import { Suspense } from "react";
 import { ClipboardList } from "lucide-react";
 import { PageHeader } from "../../../components/ui/PageHeader";
+import { ConnectivityFallback } from "../../../components/ui/ConnectivityFallback";
 import { StatusBadge } from "../../../components/ui/StatusBadge";
 import { requireUser } from "../../../lib/auth/session";
 import { listOrganizationWorkItems } from "../../../lib/data/assignments";
 
 export const metadata = { title: "Team Work — TestHub" };
 
-export default async function TeamWorkPage() {
+async function TeamWorkContent() {
   const user = await requireUser();
   const items = await listOrganizationWorkItems(user.id);
 
@@ -59,5 +61,13 @@ export default async function TeamWorkPage() {
         )}
       </section>
     </main>
+  );
+}
+
+export default function TeamWorkPage() {
+  return (
+    <Suspense fallback={<ConnectivityFallback variant="table" rows={5} cols={5} />}>
+      <TeamWorkContent />
+    </Suspense>
   );
 }
