@@ -20,6 +20,19 @@ const payload: CiWebhookPayload = {
   event: "RUN_FAILED",
   externalId: "build-123",
   runName: "Nightly smoke",
+  moduleId: null,
+  assignmentId: null,
+  actor: "",
+  branch: "",
+  commitSha: "",
+  pullRequestUrl: "",
+  reportUrl: "",
+  minimumGateStatus: "",
+  testSuiteStatus: "",
+  testsTotal: null,
+  testsPassed: null,
+  testsFailed: null,
+  testsSkipped: null,
 };
 
 describe("CI webhook event recording", () => {

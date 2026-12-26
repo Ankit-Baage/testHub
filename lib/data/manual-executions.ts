@@ -2,6 +2,7 @@
 
 import { pool } from "../db";
 import type { AccessUser } from "../auth/permissions";
+import { isAdmin } from "../../config/auth";
 
 export type ManualExecutionRow = {
   id: number;
