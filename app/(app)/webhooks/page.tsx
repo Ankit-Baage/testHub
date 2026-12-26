@@ -67,7 +67,8 @@ async function WebhooksContent({ searchParams }: Props) {
           <p className="mt-1 text-sm text-muted">
             Send POST requests to <code>/api/webhooks/ci</code> with header{" "}
             <code>x-testhub-webhook-secret</code> and a JSON body: projectId, source, event,
-            externalId, and optional runName. The secret comes from server environment only.
+            externalId, and optional runName, assignmentId, actor, branch, commitSha, pullRequestUrl,
+            reportUrl, minimumGateStatus, testSuiteStatus, and test counts. The secret comes from server environment only.
           </p>
           {projects.length === 0 ? (
             <p className="mt-3 text-sm text-muted">Create a project first.</p>
@@ -117,7 +118,7 @@ async function WebhooksContent({ searchParams }: Props) {
         <ul className="mt-2 list-disc space-y-1 pl-5">
           <li>The same project/source/event replay returns the original run instead of creating a duplicate.</li>
           <li>Runs created here have trigger WEBHOOK and report statuses only; no local command is executed and no test results are invented.</li>
-          <li>Failed secret attempts are rate limited. Testers see only configurations for their assigned projects.</li>
+          <li>Failed secret attempts are rate limited. Project-linked run results are shared with all active members of that organization.</li>
         </ul>
       </section>
     </main>

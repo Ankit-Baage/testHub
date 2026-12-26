@@ -5,6 +5,7 @@ import { requireUser } from "../../../../lib/auth/session";
 import { listProjectsForUser, listModulesForUser } from "../../../../lib/data/projects";
 import { listEligibleManualExecutions, listEligibleRuns } from "../../../../lib/data/reports";
 import { ReportForm } from "../../../../components/ui/ReportForm";
+import { StatusBadge } from "../../../../components/ui/StatusBadge";
 import { SelectField } from "../../../../components/ui/SelectField";
 import { TextAreaField } from "../../../../components/ui/TextAreaField";
 import { TextField } from "../../../../components/ui/TextField";
@@ -83,7 +84,7 @@ async function NewReportContent({ searchParams }: Props) {
                         <tr key={e.id} className="border-t">
                           <td className="px-3 py-2"><input type="checkbox" name="manualExecutionIds" value={e.id} /></td>
                           <td className="px-3 py-2">#{e.testCaseId} {e.caseTitle}</td>
-                          <td className="px-3 py-2">{e.status}</td>
+                          <td className="px-3 py-2"><StatusBadge value={e.status} /></td>
                           <td className="px-3 py-2 text-muted">{e.completedAt ? e.completedAt.toISOString().slice(0, 19).replace("T", " ") : "—"}</td>
                         </tr>
                       ))}
@@ -106,7 +107,7 @@ async function NewReportContent({ searchParams }: Props) {
                         <tr key={r.id} className="border-t">
                           <td className="px-3 py-2"><input type="checkbox" name="runIds" value={r.id} /></td>
                           <td className="px-3 py-2">#{r.id} {r.name}</td>
-                          <td className="px-3 py-2">{r.status}</td>
+                          <td className="px-3 py-2"><StatusBadge value={r.status} /></td>
                           <td className="px-3 py-2 text-muted">{r.commandLabel || "—"}</td>
                         </tr>
                       ))}

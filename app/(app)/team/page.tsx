@@ -88,10 +88,7 @@ async function TeamContent() {
                     <p className="truncate text-sm font-semibold text-ink">{t.name}</p>
                     <p className="truncate text-xs text-muted">{t.designation || "Tester"}</p>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 text-[11px] font-medium text-emerald-700">
-                    <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" aria-hidden="true" />
-                    Active
-                  </span>
+                  <StatusBadge value="ACTIVE" />
                 </div>
               ))
             )}

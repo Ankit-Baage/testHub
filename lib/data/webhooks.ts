@@ -140,14 +140,49 @@ export async function recordCiWebhookEvent(
       return { runId: Number(existing.rows[0].run_id), duplicate: true };
     }
 
+    let moduleId = payload.moduleId;
+    if (payload.assignmentId !== null) {
+      const assignment = await client.query(
+        `SELECT module_id FROM test_assignments
+          WHERE id=$1 AND project_id=$2 AND is_active=TRUE`,
+        [payload.assignmentId, payload.projectId],
+      );
+      if (!assignment.rows[0]) throw new Error("Assignment does not belong to this project.");
+      const assignmentModuleId = Number(assignment.rows[0].module_id);
+      if (moduleId !== null && moduleId !== assignmentModuleId) {
+        throw new Error("Assignment does not belong to this module.");
+      }
+      moduleId = assignmentModuleId;
+    }
+    if (moduleId !== null) {
+      const module = await client.query(
+        "SELECT id FROM modules WHERE id=$1 AND project_id=$2",
+        [moduleId, payload.projectId],
+      );
+      if (!module.rows[0]) throw new Error("Module does not belong to this project.");
+    }
+
     const commandLabel = `${source}:${payload.externalId}`.slice(0, 120);
-    const summary = `CI webhook ${payload.event} from ${source} (external run ${payload.externalId}).`.slice(0, 2000);
+    const counts = payload.testsTotal === null
+      ? ""
+      : ` Tests: ${payload.testsPassed} passed, ${payload.testsFailed} failed, ${payload.testsSkipped} skipped of ${payload.testsTotal}.`;
+    const gate = payload.minimumGateStatus ? ` Minimum gate: ${payload.minimumGateStatus.toLowerCase()}.` : "";
+    const suite = payload.testSuiteStatus ? ` Module tests: ${payload.testSuiteStatus.toLowerCase()}.` : "";
+    const summary = `CI webhook ${payload.event} from ${source} (external run ${payload.externalId}).${gate}${suite}${counts}`.slice(0, 2000);
     const run = await client.query(
       `INSERT INTO test_runs
-        (project_id, source, status, trigger, name, command_label, summary, finished_at)
-       VALUES ($1,'AUTOMATED',$2,'WEBHOOK',$3,$4,$5, now())
+        (project_id, module_id, assignment_id, source, status, trigger, name, command_label, summary,
+         external_source, external_run_id, external_actor, branch, commit_sha, pull_request_url, report_url,
+         minimum_gate_status, test_suite_status, tests_total, tests_passed, tests_failed, tests_skipped,
+         started_at, finished_at)
+       VALUES ($1,$2,$3,'AUTOMATED',$4,'WEBHOOK',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,now(),now())
        RETURNING id`,
-      [payload.projectId, statusByEvent[payload.event], payload.runName, commandLabel, summary],
+      [
+        payload.projectId, moduleId, payload.assignmentId, statusByEvent[payload.event], payload.runName,
+        commandLabel, summary, source, payload.externalId, payload.actor, payload.branch, payload.commitSha,
+        payload.pullRequestUrl, payload.reportUrl, payload.minimumGateStatus, payload.testSuiteStatus,
+        payload.testsTotal, payload.testsPassed, payload.testsFailed, payload.testsSkipped,
+      ],
     );
     const runId = Number(run.rows[0].id);
 

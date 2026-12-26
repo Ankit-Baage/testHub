@@ -138,7 +138,7 @@ export function DataTable<TData extends RowData>({
                     const canSort = header.column.getCanSort();
                     const sortDir = header.column.getIsSorted();
                     return (
-                      <th key={header.id} scope="col" className="ui-th whitespace-nowrap">
+                      <th key={header.id} scope="col" className="ui-th whitespace-nowrap text-center">
                         {header.isPlaceholder ? null : canSort ? (
                           <button
                             type="button"
@@ -172,7 +172,7 @@ export function DataTable<TData extends RowData>({
               {rows.map((row) => (
                 <tr key={row.id} className="ui-row">
                   {row.getAllCells().map((cell) => (
-                    <td key={cell.id} className="ui-td">
+                    <td key={cell.id} className="ui-td text-center">
                       <table.FlexRender cell={cell} />
                     </td>
                   ))}

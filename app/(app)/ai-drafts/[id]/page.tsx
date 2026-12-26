@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { ConnectivityFallback } from "../../../../components/ui/ConnectivityFallback";
+import { StatusBadge } from "../../../../components/ui/StatusBadge";
 import { Collapsible } from "../../../../components/ui/Collapsible";
 import { isAdmin } from "../../../../config/auth";
 import { requireUser } from "../../../../lib/auth/session";
@@ -51,7 +52,7 @@ async function AiDraftDetailContent({ params }: Props) {
         </p>
         <h1 className="mt-1 ui-title">{draft.title}</h1>
         <p className="mt-1 text-sm text-muted">
-          Status: <span className="font-medium">{draft.status}</span> · Model: {draft.model || "—"} ·
+          Status: <StatusBadge value={draft.status} /> · Model: {draft.model || "—"} ·
           Created by {draft.createdByName || draft.createdBy} · No test was executed.
         </p>
         {draft.approvedTestCaseId && (
@@ -89,7 +90,7 @@ async function AiDraftDetailContent({ params }: Props) {
             <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-ink">
               {draft.verifiedContext.existingCases.map((item) => (
                 <li key={item.id}>
-                  <Link href={`/test-cases/${item.id}`} className="underline">{item.title}</Link> · {item.moduleName} · {item.priority} · {item.status} · {item.steps.length} step(s)
+                  <Link href={`/test-cases/${item.id}`} className="underline">{item.title}</Link> · {item.moduleName} · {item.priority} · <StatusBadge value={item.status} /> · {item.steps.length} step(s)
                 </li>
               ))}
             </ul>

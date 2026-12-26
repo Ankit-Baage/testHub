@@ -6,6 +6,7 @@ import { PageHeader } from "../../../../components/ui/PageHeader";
 import { PageSkeleton } from "../../../../components/ui/PageSkeleton";
 import { StatusBadge } from "../../../../components/ui/StatusBadge";
 import { requireUser } from "../../../../lib/auth/session";
+import { isAdmin } from "../../../../config/auth";
 import { getTestCaseById, getTestSteps } from "../../../../lib/data/test-cases";
 import { listModulesForUser } from "../../../../lib/data/projects";
 import { listManualExecutionsForCase, getManualExecutionArtifacts } from "../../../../lib/data/manual-executions";
@@ -13,7 +14,7 @@ import { ActionForm } from "../../../../components/ui/ActionForm";
 import { SelectField } from "../../../../components/ui/SelectField";
 import { TextAreaField } from "../../../../components/ui/TextAreaField";
 import { TextField } from "../../../../components/ui/TextField";
-import { updateTestCaseAction, saveManualExecutionAction } from "../../../../features/test-cases/actions";
+import { updateTestCaseAction, saveManualExecutionAction, setTestCasePublishedAction } from "../../../../features/test-cases/actions";
 
 export const metadata = { title: "Test Case — TestHub" };
 
@@ -25,6 +26,7 @@ async function TestCaseDetailContent({ params }: Props) {
   if (!Number.isInteger(caseId) || caseId <= 0) notFound();
 
   const user = await requireUser();
+  const admin = isAdmin(user.role);
   const testCase = await getTestCaseById(user, caseId);
   if (!testCase) notFound();
 
@@ -56,6 +58,17 @@ async function TestCaseDetailContent({ params }: Props) {
         }
         icon={ListChecks}
       />
+
+      <section className="ui-card flex flex-wrap items-center justify-between gap-3 p-4">
+        <div>
+          <h2 className="font-medium">Organization publication</h2>
+          <p className="mt-1 text-sm text-muted">{testCase.isPublished ? "Published by an admin for organization-wide use." : "Visible as team work; an admin can mark it as an official shared test."}</p>
+        </div>
+        {admin && <ActionForm action={setTestCasePublishedAction} submitLabel={testCase.isPublished ? "Unpublish test" : "Publish test"} className="flex items-center gap-2">
+          <input type="hidden" name="caseId" value={testCase.id} />
+          <input type="hidden" name="published" value={String(!testCase.isPublished)} />
+        </ActionForm>}
+      </section>
 
       <section className="ui-card p-4">
         <h2 className="font-medium">Case details</h2>

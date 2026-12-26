@@ -1,11 +1,11 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser } from "../../lib/auth/session";
+import { requireUser, requireAdmin } from "../../lib/auth/session";
 import { canAccessModule } from "../../lib/data/access";
 import { pool } from "../../lib/db";
 import { recordActivity } from "../../lib/data/activity";
-import { createTestCase, getTestCaseById, updateTestCase } from "../../lib/data/test-cases";
+import { createTestCase, getTestCaseById, updateTestCase, setTestCasePublished } from "../../lib/data/test-cases";
 import {
   createManualExecution,
   getManualExecutionById,
@@ -146,6 +146,30 @@ export async function updateTestCaseAction(_prev: ActionState, formData: FormDat
     revalidatePath(`/test-cases/${caseId}`);
     revalidatePath("/test-cases");
     return actionSuccess("Test case updated.");
+  } catch (error) {
+    return actionFailure(message(error));
+  }
+}
+
+export async function setTestCasePublishedAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const admin = await requireAdmin();
+    const caseId = parsePositiveId(formData.get("caseId"), "caseId");
+    const published = String(formData.get("published") ?? "") === "true";
+    const testCase = await getTestCaseById(admin, caseId);
+    if (!testCase) return actionFailure("Test case not found.");
+    await setTestCasePublished({ caseId, published, publishedBy: admin.id });
+    await recordActivity(pool, {
+      actorId: admin.id,
+      entityType: "test_case",
+      entityId: caseId,
+      action: published ? "test_case.published" : "test_case.unpublished",
+      details: {},
+    });
+    revalidatePath("/test-cases");
+    revalidatePath(`/test-cases/${caseId}`);
+    revalidatePath(`/projects/${testCase.projectId}`);
+    return actionSuccess(published ? "Test case published to your organization." : "Test case publication removed.");
   } catch (error) {
     return actionFailure(message(error));
   }

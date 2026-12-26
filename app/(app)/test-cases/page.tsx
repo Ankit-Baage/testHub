@@ -25,7 +25,7 @@ async function TestCasesContent({ searchParams }: Props) {
     <main className="space-y-6">
       <PageHeader
         title="Test cases"
-        description="Test cases visible to you. Create new cases from a project page."
+        description="Test cases and tester-authored work are visible to active members of the organization. Create new cases from a project page."
         icon={ListChecks}
       />
 

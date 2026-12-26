@@ -8,6 +8,7 @@ import { assignmentOtherStatuses, formatStatus, type AssignmentStatus } from "..
 import { ActionForm } from "./ActionForm";
 import { SelectField } from "./SelectField";
 import { StatusAlert } from "./StatusAlert";
+import { StatusBadge } from "./StatusBadge";
 
 function ModalSubmitButton() {
   const { pending } = useFormStatus();
@@ -92,8 +93,8 @@ export function AssignmentStatusModal({
                 <h2 id={`change-status-${assignmentId}`} className="text-base font-semibold text-ink">
                   {title}
                 </h2>
-                <p className="mt-1 text-sm text-muted">
-                  Current status: <strong>{formatStatus(currentStatus)}</strong>
+                <p className="mt-1 flex items-center gap-2 text-sm text-muted">
+                  Current status: <StatusBadge value={currentStatus} label={formatStatus(currentStatus)} />
                 </p>
               </div>
               <button

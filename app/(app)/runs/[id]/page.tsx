@@ -53,6 +53,14 @@ async function RunDetailContent({ params }: Props) {
           <div><dt className="text-muted">Cancel requested</dt><dd>{run.cancelRequestedAt ? run.cancelRequestedAt.toISOString().slice(0, 19).replace("T", " ") : "—"}</dd></div>
           <div><dt className="text-muted">Started</dt><dd>{run.startedAt ? run.startedAt.toISOString().slice(0, 19).replace("T", " ") : "—"}</dd></div>
           <div><dt className="text-muted">Finished</dt><dd>{run.finishedAt ? run.finishedAt.toISOString().slice(0, 19).replace("T", " ") : "—"}</dd></div>
+          {run.externalSource && <div><dt className="text-muted">CI source / run</dt><dd>{run.externalSource} · {run.externalRunId}</dd></div>}
+          {run.externalActor && <div><dt className="text-muted">Pushed by</dt><dd>{run.externalActor}</dd></div>}
+          {run.branch && <div><dt className="text-muted">Branch / commit</dt><dd className="font-mono">{run.branch} · {run.commitSha.slice(0, 12) || "—"}</dd></div>}
+          {run.assignmentId && <div><dt className="text-muted">Assigned module work</dt><dd><Link href="/work" className="underline">Assignment #{run.assignmentId}</Link>{run.moduleId ? ` · module #${run.moduleId}` : ""}</dd></div>}
+          {(run.minimumGateStatus || run.testSuiteStatus) && <div><dt className="text-muted">Gate / module tests</dt><dd>{run.minimumGateStatus || "—"} / {run.testSuiteStatus || "—"}</dd></div>}
+          {run.testsTotal !== null && <div><dt className="text-muted">Test counts</dt><dd>{run.testsPassed} passed · {run.testsFailed} failed · {run.testsSkipped} skipped / {run.testsTotal}</dd></div>}
+          {run.pullRequestUrl && <div><dt className="text-muted">Pull request</dt><dd><a className="underline" href={run.pullRequestUrl} target="_blank" rel="noreferrer">Open pull request ↗</a></dd></div>}
+          {run.reportUrl && <div><dt className="text-muted">CI report</dt><dd><a className="underline" href={run.reportUrl} target="_blank" rel="noreferrer">Open test report ↗</a></dd></div>}
           <div className="sm:col-span-2"><dt className="text-muted">Summary</dt><dd className="whitespace-pre-wrap">{run.summary || "—"}</dd></div>
           <div className="sm:col-span-2"><dt className="text-muted">Error</dt><dd className="whitespace-pre-wrap">{run.errorSummary || "—"}</dd></div>
         </dl>

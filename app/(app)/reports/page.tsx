@@ -20,6 +20,7 @@ const columns: RecordColumn[] = [
   { key: "projectName", header: "Project" },
   { key: "authorName", header: "Author" },
   { key: "status", header: "Status", kind: "status" },
+  { key: "publication", header: "Sharing" },
   { key: "updatedAt", header: "Updated", kind: "datetime" },
 ];
 
@@ -41,7 +42,7 @@ async function ReportsContent({ searchParams }: Props) {
   return (
     <main className="space-y-6">
       <PageHeader
-        title={admin ? "Report inbox" : "My reports"}
+        title={admin ? "Report inbox" : "Reports"}
         description="Reports are versioned snapshots of manual results and selected automated runs. No fake metrics."
         icon={FileText}
         actions={<Link href="/reports/new" className="ui-btn-secondary">New report</Link>}
@@ -77,7 +78,7 @@ async function ReportsContent({ searchParams }: Props) {
       </section>
 
       <section className="animate-enter space-y-3">
-        <h2 className="text-base font-bold text-ink">{admin ? "All reports" : "Your reports"}</h2>
+        <h2 className="text-base font-bold text-ink">{admin ? "All reports" : "Your reports and published team reports"}</h2>
         <RecordTable
           rows={reports.map((r) => ({
             id: r.id,
@@ -86,6 +87,7 @@ async function ReportsContent({ searchParams }: Props) {
             projectName: r.projectName,
             authorName: r.authorName,
             status: r.status,
+            publication: r.isPublished ? "Published to organization" : "Private draft",
             updatedAt: r.updatedAt.toISOString().slice(0, 19).replace("T", " "),
           }))}
           columns={columns.filter((c) => admin || c.key !== "authorName")}

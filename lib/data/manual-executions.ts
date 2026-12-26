@@ -2,7 +2,6 @@
 
 import { pool } from "../db";
 import type { AccessUser } from "../auth/permissions";
-import { isAdmin } from "../../config/auth";
 
 export type ManualExecutionRow = {
   id: number;
@@ -62,11 +61,12 @@ export async function listManualExecutionsForCase(
   testCaseId: number,
 ): Promise<ManualExecutionRow[]> {
   const params: unknown[] = [testCaseId];
-  let where = "WHERE me.test_case_id = $1";
-  if (!isAdmin(user.role)) {
-    params.push(user.id);
-    where += ` AND me.tester_id = $${params.length}`;
-  }
+  params.push(user.id);
+  const where = `WHERE me.test_case_id = $1 AND EXISTS (
+    SELECT 1 FROM projects p
+    JOIN organization_members om ON om.organization_id = p.organization_id
+    WHERE p.id = me.project_id AND om.user_id = $2 AND om.is_active = TRUE
+  )`;
   const result = await pool.query(`${select} ${where} ORDER BY me.created_at DESC, me.id DESC`, params);
   return result.rows.map(mapExecution);
 }
@@ -75,12 +75,12 @@ export async function getManualExecutionById(
   user: AccessUser,
   executionId: number,
 ): Promise<ManualExecutionRow | null> {
-  const params: unknown[] = [executionId];
-  let where = "WHERE me.id = $1";
-  if (!isAdmin(user.role)) {
-    params.push(user.id);
-    where += ` AND me.tester_id = $${params.length}`;
-  }
+  const params: unknown[] = [executionId, user.id];
+  const where = `WHERE me.id = $1 AND EXISTS (
+    SELECT 1 FROM projects p
+    JOIN organization_members om ON om.organization_id = p.organization_id
+    WHERE p.id = me.project_id AND om.user_id = $2 AND om.is_active = TRUE
+  )`;
   const result = await pool.query(`${select} ${where}`, params);
   const row = result.rows[0];
   return row ? mapExecution(row) : null;

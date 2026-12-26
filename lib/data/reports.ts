@@ -17,6 +17,9 @@ export type ReportRow = {
   authorName: string;
   title: string;
   status: ReportStatus;
+  isPublished: boolean;
+  publishedBy: string | null;
+  publishedAt: Date | null;
   latestVersionId: number | null;
   createdAt: Date;
   updatedAt: Date;
@@ -77,6 +80,9 @@ function mapReport(row: Record<string, unknown>): ReportRow {
     authorName: String(row.author_name),
     title: String(row.title),
     status: row.status as ReportStatus,
+    isPublished: Boolean(row.is_published),
+    publishedBy: row.published_by === null || row.published_by === undefined ? null : String(row.published_by),
+    publishedAt: (row.published_at as Date | null) ?? null,
     latestVersionId: row.latest_version_id === null ? null : Number(row.latest_version_id),
     createdAt: row.created_at as Date,
     updatedAt: row.updated_at as Date,
@@ -111,6 +117,7 @@ function mapVersion(row: Record<string, unknown>): ReportVersionRow {
 const reportSelect = `
   SELECT r.id, r.project_id, p.name AS project_name, r.module_id, m.name AS module_name,
          r.author_id, u.name AS author_name, r.title, r.status, r.latest_version_id,
+         r.is_published, r.published_by, r.published_at,
          r.created_at, r.updated_at
     FROM test_reports r
     JOIN projects p ON p.id = r.project_id
@@ -127,9 +134,13 @@ const versionSelect = `
     JOIN users u ON u.id = v.created_by`;
 
 function reportScopeWhere(user: AccessUser, params: unknown[]) {
-  if (isAdmin(user.role)) return "WHERE TRUE";
   params.push(user.id);
-  return `WHERE r.author_id = $${params.length}`;
+  const memberParam = params.length;
+  return `WHERE EXISTS (
+    SELECT 1 FROM organization_members om
+    WHERE om.organization_id = p.organization_id
+      AND om.user_id = $${memberParam} AND om.is_active = TRUE
+  )`;
 }
 
 export async function listReportsForUser(user: AccessUser, filters?: { projectId?: number; status?: string; authorId?: string }): Promise<ReportRow[]> {
@@ -247,10 +258,11 @@ export async function listReportComments(reportId: number): Promise<ReportCommen
 export async function listEligibleManualExecutions(user: AccessUser, projectId: number, moduleId?: number | null) {
   const params: unknown[] = [projectId];
   let where = `WHERE me.project_id = $1 AND me.is_final = TRUE`;
-  if (!isAdmin(user.role)) {
-    params.push(user.id);
-    where += ` AND me.tester_id = $${params.length}`;
-  }
+  params.push(user.id);
+  where += ` AND EXISTS (
+    SELECT 1 FROM projects p JOIN organization_members om ON om.organization_id = p.organization_id
+    WHERE p.id = me.project_id AND om.user_id = $${params.length} AND om.is_active = TRUE
+  )`;
   if (moduleId) {
     params.push(moduleId);
     where += ` AND me.module_id = $${params.length}`;
@@ -275,15 +287,12 @@ export async function listEligibleManualExecutions(user: AccessUser, projectId: 
 }
 
 export async function listEligibleRuns(user: AccessUser, projectId: number) {
-  const params: unknown[] = [projectId];
-  let where = `WHERE r.project_id = $1`;
-  if (!isAdmin(user.role)) {
-    params.push(user.id);
-    where += ` AND (
-      EXISTS (SELECT 1 FROM project_assignments pa WHERE pa.project_id = r.project_id AND pa.assignee_id = $${params.length} AND pa.is_active = TRUE)
-      OR EXISTS (SELECT 1 FROM test_assignments ta WHERE ta.project_id = r.project_id AND ta.assignee_id = $${params.length} AND ta.is_active = TRUE)
-    )`;
-  }
+  const params: unknown[] = [projectId, user.id];
+  const where = `WHERE r.project_id = $1 AND EXISTS (
+    SELECT 1 FROM projects p
+    JOIN organization_members om ON om.organization_id = p.organization_id
+    WHERE p.id = r.project_id AND om.user_id = $2 AND om.is_active = TRUE
+  )`;
   const result = await pool.query(
     `SELECT r.id, r.name, r.status, r.command_label, r.environment_name, r.started_at, r.finished_at
        FROM test_runs r
@@ -301,6 +310,24 @@ export async function listEligibleRuns(user: AccessUser, projectId: number) {
     startedAt: (r.started_at as Date | null) ?? null,
     finishedAt: (r.finished_at as Date | null) ?? null,
   }));
+}
+
+export async function setReportPublished(input: {
+  reportId: number;
+  published: boolean;
+  publishedBy: string;
+}): Promise<boolean> {
+  const result = await pool.query(
+    `UPDATE test_reports
+        SET is_published = $2,
+            published_by = CASE WHEN $2 THEN $3 ELSE NULL END,
+            published_at = CASE WHEN $2 THEN now() ELSE NULL END,
+            updated_at = now()
+      WHERE id = $1
+      RETURNING id`,
+    [input.reportId, input.published, input.publishedBy],
+  );
+  return (result.rowCount ?? 0) > 0;
 }
 
 export async function getManualExecutionsByIdsForAuthor(authorId: string, projectId: number, ids: number[]) {

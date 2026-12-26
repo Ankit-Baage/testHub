@@ -5,7 +5,7 @@ import { requireUser, requireAdmin } from "../../lib/auth/session";
 import { canAccessProject, canAccessModule } from "../../lib/data/access";
 import { pool } from "../../lib/db";
 import { recordActivity } from "../../lib/data/activity";
-import { createReport, createReportVersion, getReportById, reviewReport, addReportComment } from "../../lib/data/reports";
+import { createReport, createReportVersion, getReportById, reviewReport, addReportComment, setReportPublished } from "../../lib/data/reports";
 import { actionFailure, actionSuccess, type ActionState } from "../../lib/action-state";
 import { parsePositiveId, parseOptionalId, readText, ValidationError } from "../../lib/validation";
 
@@ -211,6 +211,30 @@ export async function addReportCommentAction(_prev: ActionState, formData: FormD
 
     revalidatePath(`/reports/${reportId}`);
     return actionSuccess("Comment added.");
+  } catch (error) {
+    return actionFailure(message(error));
+  }
+}
+
+export async function setReportPublishedAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const admin = await requireAdmin();
+    const reportId = parsePositiveId(formData.get("reportId"), "reportId");
+    const published = String(formData.get("published") ?? "") === "true";
+    const report = await getReportById(admin, reportId);
+    if (!report) return actionFailure("Report not found.");
+    await setReportPublished({ reportId, published, publishedBy: admin.id });
+    await recordActivity(pool, {
+      actorId: admin.id,
+      entityType: "test_report",
+      entityId: reportId,
+      action: published ? "report.published" : "report.unpublished",
+      details: {},
+    });
+    revalidatePath("/reports");
+    revalidatePath(`/reports/${reportId}`);
+    revalidatePath("/work");
+    return actionSuccess(published ? "Report published to your organization." : "Report publication removed.");
   } catch (error) {
     return actionFailure(message(error));
   }

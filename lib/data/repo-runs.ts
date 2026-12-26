@@ -127,13 +127,11 @@ const RUN_SELECT = `
 `;
 
 export async function listRepoRunsForUser(user: AccessUser, limit = 50): Promise<RepoRunRow[]> {
-  const admin = isAdmin(user.role);
-  const values: unknown[] = [];
-  let where = "";
-  if (!admin) {
-    values.push(user.id);
-    where = `WHERE r.requested_by = $${values.length}`;
-  }
+  const values: unknown[] = [user.id];
+  const where = `WHERE (r.project_id IS NOT NULL AND EXISTS (
+    SELECT 1 FROM projects p JOIN organization_members om ON om.organization_id = p.organization_id
+    WHERE p.id = r.project_id AND om.user_id = $1 AND om.is_active = TRUE
+  )) OR (r.project_id IS NULL AND r.requested_by = $1)`;
   values.push(Math.max(1, Math.min(limit, 200)));
   const result = await pool.query(
     `${RUN_SELECT} ${where} ORDER BY r.created_at DESC LIMIT $${values.length}`,
@@ -147,13 +145,11 @@ export async function listRepoRunsForProject(
   projectId: number,
   limit = 50,
 ): Promise<RepoRunRow[]> {
-  const admin = isAdmin(user.role);
-  const values: unknown[] = [projectId];
-  let where = "WHERE r.project_id = $1";
-  if (!admin) {
-    values.push(user.id);
-    where += ` AND r.requested_by = $${values.length}`;
-  }
+  const values: unknown[] = [projectId, user.id];
+  const where = `WHERE r.project_id = $1 AND EXISTS (
+    SELECT 1 FROM projects p JOIN organization_members om ON om.organization_id = p.organization_id
+    WHERE p.id = r.project_id AND om.user_id = $2 AND om.is_active = TRUE
+  )`;
   values.push(Math.max(1, Math.min(limit, 200)));
   const result = await pool.query(
     `${RUN_SELECT} ${where} ORDER BY r.created_at DESC LIMIT $${values.length}`,
@@ -163,13 +159,13 @@ export async function listRepoRunsForProject(
 }
 
 export async function getRepoRunById(user: AccessUser, id: number): Promise<RepoRunRow | null> {
-  const admin = isAdmin(user.role);
-  const values: unknown[] = [id];
-  let where = "WHERE r.id = $1";
-  if (!admin) {
-    values.push(user.id);
-    where += ` AND r.requested_by = $2`;
-  }
+  const values: unknown[] = [id, user.id];
+  const where = `WHERE r.id = $1 AND (
+    (r.project_id IS NOT NULL AND EXISTS (
+      SELECT 1 FROM projects p JOIN organization_members om ON om.organization_id = p.organization_id
+      WHERE p.id = r.project_id AND om.user_id = $2 AND om.is_active = TRUE
+    )) OR (r.project_id IS NULL AND r.requested_by = $2)
+  )`;
   const result = await pool.query(`${RUN_SELECT} ${where} LIMIT 1`, values);
   const row = result.rows[0] as Record<string, unknown> | undefined;
   return row ? mapRun(row) : null;

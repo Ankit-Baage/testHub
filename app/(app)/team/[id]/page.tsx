@@ -149,7 +149,7 @@ async function TeamMemberContent({ params }: Props) {
                       <StatusBadge value={a.status} label={formatStatus(a.status)} />
                     </td>
                     <td className="ui-td tabular-nums">{a.dueDate ?? "—"}</td>
-                    <td className="ui-td">{a.isActive ? "Yes" : "No"}</td>
+                    <td className="ui-td"><StatusBadge value={a.isActive ? "ACTIVE" : "INACTIVE"} /></td>
                     <td className="ui-td pr-6">{a.assignedByName}</td>
                   </tr>
                 ))}
@@ -193,7 +193,7 @@ async function TeamMemberContent({ params }: Props) {
                       <StatusBadge value={a.status} label={formatStatus(a.status)} />
                     </td>
                     <td className="ui-td tabular-nums">{a.dueDate ?? "—"}</td>
-                    <td className="ui-td">{a.isActive ? "Yes" : "No"}</td>
+                    <td className="ui-td"><StatusBadge value={a.isActive ? "ACTIVE" : "INACTIVE"} /></td>
                     <td className="ui-td pr-6">{a.assignedByName}</td>
                   </tr>
                 ))}

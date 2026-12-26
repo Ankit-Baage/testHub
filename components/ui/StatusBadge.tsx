@@ -1,22 +1,91 @@
-import { Check, Loader2, X } from "lucide-react";
+import { AlertTriangle, Check, Circle, Info, Loader2, X } from "lucide-react";
 
-type Tone = "neutral" | "success" | "warning" | "danger" | "info" | "loading";
+export type StatusTone = "neutral" | "success" | "warning" | "danger" | "info" | "loading";
 
-const SUCCESS = ["PASS", "PASSED", "COMPLETED", "APPROVED", "ACTIVE", "ENABLED", "SUBMITTED"];
-const DANGER = ["FAIL", "FAILED", "REJECTED", "CANCELLED", "ERROR", "BLOCKED", "CHANGES_REQUESTED"];
-const WARNING = ["UNDER_REVIEW", "PENDING", "NOT_STARTED", "IN_PROGRESS", "REVIEW", "SKIPPED"];
-const LOADING = ["QUEUED", "RUNNING", "PROCESSING", "SYNCING"];
-const INFO = ["GENERATED", "EDITED", "DRAFT", "SCHEDULED", "NOT_APPLICABLE", "ARCHIVED"];
+// Single source of truth for status colors across the whole app.
+// Values are matched case-insensitively with spaces/hyphens normalized to underscores.
+const STATUS_TONES: Record<string, StatusTone> = {
+  // Success / completed / active
+  ACTIVE: "success",
+  ENABLED: "success",
+  APPROVED: "success",
+  COMPLETED: "success",
+  PASS: "success",
+  PASSED: "success",
+  FINAL: "success",
+  OK: "success",
+  HEALTHY: "success",
+  UP: "success",
 
-function toneFor(value: string): Tone {
-  const v = value.toUpperCase().replaceAll(" ", "_");
-  if (SUCCESS.includes(v)) return "success";
-  if (DANGER.includes(v)) return "danger";
-  if (LOADING.includes(v)) return "loading";
-  if (WARNING.includes(v)) return "warning";
-  if (INFO.includes(v)) return "info";
-  return "neutral";
+  // Danger / blocked / rejected
+  INACTIVE: "danger",
+  DISABLED: "danger",
+  FAIL: "danger",
+  FAILED: "danger",
+  REJECTED: "danger",
+  CANCELLED: "danger",
+  CANCELED: "danger",
+  ERROR: "danger",
+  BLOCKED: "danger",
+  CHANGES_REQUESTED: "danger",
+  DOWN: "danger",
+
+  // Warning / attention needed
+  UNDER_REVIEW: "warning",
+  PENDING: "warning",
+  REVIEW: "warning",
+  SKIPPED: "warning",
+  WARNING: "warning",
+  OVERDUE: "warning",
+  DECLINED: "warning",
+
+  // Loading / in-flight
+  QUEUED: "loading",
+  RUNNING: "loading",
+  IN_PROGRESS: "loading",
+  PROCESSING: "loading",
+  SYNCING: "loading",
+  SCHEDULED: "loading",
+
+  // Informational / draft / archived
+  NOT_STARTED: "info",
+  SUBMITTED: "info",
+  DRAFT: "info",
+  GENERATED: "info",
+  EDITED: "info",
+  ARCHIVED: "info",
+  NOT_APPLICABLE: "info",
+  LOCAL: "info",
+  GIT: "info",
+};
+
+export function statusToneFor(value: string): StatusTone {
+  const normalized = value.trim().toUpperCase().replace(/[\s-]+/g, "_");
+  return STATUS_TONES[normalized] ?? "neutral";
 }
+
+// Shared chart/indicator colors so every status uses the same hue everywhere.
+export const STATUS_TONE_BAR_CLASS: Record<StatusTone, string> = {
+  success: "bg-emerald-500",
+  danger: "bg-rose-500",
+  warning: "bg-amber-500",
+  loading: "bg-sky-500",
+  info: "bg-sky-400",
+  neutral: "bg-slate-400",
+};
+
+export function statusBarClass(value: string): string {
+  return STATUS_TONE_BAR_CLASS[statusToneFor(value)];
+}
+
+const TONE_ICON = {
+  success: Check,
+  danger: X,
+  warning: AlertTriangle,
+  loading: Loader2,
+  info: Info,
+  neutral: Circle,
+} as const;
 
 type Props = {
   value: string;
@@ -25,39 +94,19 @@ type Props = {
 };
 
 export function StatusBadge({ value, label, pulse }: Props) {
-  const tone = toneFor(value);
-  const showPulse = pulse ?? (tone === "loading" || tone === "danger");
-  const toneClass = tone === "loading" ? "ui-badge-info" : `ui-badge-${tone}`;
-  const dotColor =
-    tone === "success"
-      ? "bg-emerald-500"
-      : tone === "danger"
-        ? "bg-rose-500"
-        : tone === "warning"
-          ? "bg-amber-500"
-          : tone === "info" || tone === "loading"
-            ? "bg-sky-500"
-            : "bg-indigo-500";
+  const tone = statusToneFor(value);
+  const Icon = TONE_ICON[tone];
+  const showPulse = pulse ?? tone === "loading";
+  const toneClass = `ui-badge-${tone}`;
 
   return (
     <span className={`ui-badge ${toneClass}`}>
-      {tone === "loading" ? (
-        <Loader2 className="h-3 w-3 animate-spin" aria-hidden="true" />
-      ) : tone === "success" ? (
-        <Check className="h-3 w-3 stroke-[3]" aria-hidden="true" />
-      ) : tone === "danger" ? (
-        <X className="h-3 w-3 stroke-[3]" aria-hidden="true" />
-      ) : (
-        <span className="relative inline-flex h-2 w-2 shrink-0">
-          {showPulse && (
-            <span
-              aria-hidden="true"
-              className={`absolute inline-flex h-full w-full animate-ping rounded-full opacity-70 ${dotColor}`}
-            />
-          )}
-          <span className={`relative inline-flex h-2 w-2 rounded-full ${dotColor}`} />
-        </span>
-      )}
+      <Icon
+        className={`h-3 w-3 shrink-0 stroke-[2.5] ${showPulse ? "animate-pulse" : ""} ${
+          tone === "loading" ? "animate-spin" : ""
+        }`}
+        aria-hidden="true"
+      />
       {label ?? value}
     </span>
   );

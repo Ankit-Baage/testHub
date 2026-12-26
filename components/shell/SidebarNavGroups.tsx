@@ -14,8 +14,11 @@ export function SidebarNavGroups({ isAdmin }: { isAdmin: boolean }) {
           ? { href: "/dashboard", label: "Dashboard", icon: "dashboard" }
           : { href: "/my-dashboard", label: "My Dashboard", icon: "dashboard" },
         { href: "/projects", label: "Projects", icon: "projects" },
+        { href: "/work", label: "Team Work", icon: "team" },
         { href: "/test-cases", label: "Test Cases", icon: "testCases" },
         { href: "/runs", label: "Test Runs", icon: "runs" },
+        { href: "/repo-runs", label: "Repo / Local Runs", icon: "repoRuns" },
+        { href: "/run-reports", label: "Run Reports", icon: "runReports" },
         { href: "/reports", label: "QA Reports", icon: "reports" },
       ],
     },
@@ -25,8 +28,6 @@ export function SidebarNavGroups({ isAdmin }: { isAdmin: boolean }) {
             heading: "Tech Lead",
             items: [
               { href: "/team", label: "Team & Members", icon: "team" as NavIcon },
-              { href: "/repo-runs", label: "Repo / Local Runs", icon: "repoRuns" as NavIcon },
-              { href: "/run-reports", label: "Run Reports", icon: "runReports" as NavIcon },
               { href: "/ai-drafts", label: "AI Drafts", icon: "aiDrafts" as NavIcon },
               { href: "/schedules", label: "Schedules", icon: "schedules" as NavIcon },
               { href: "/webhooks", label: "Webhooks", icon: "webhooks" as NavIcon },

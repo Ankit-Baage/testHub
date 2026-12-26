@@ -2,7 +2,6 @@ import "server-only";
 
 import { pool } from "../db";
 import type { AccessUser } from "../auth/permissions";
-import { isAdmin } from "../../config/auth";
 
 export type TestCaseRow = {
   id: number;
@@ -21,6 +20,9 @@ export type TestCaseRow = {
   severity: string;
   status: string;
   approvalStatus: string;
+  isPublished: boolean;
+  publishedBy: string | null;
+  publishedAt: Date | null;
   createdBy: string;
   ownerId: string | null;
   createdAt: Date;
@@ -47,6 +49,9 @@ function mapCase(row: Record<string, unknown>): TestCaseRow {
     severity: String(row.severity),
     status: String(row.status),
     approvalStatus: String(row.approval_status),
+    isPublished: Boolean(row.is_published),
+    publishedBy: row.published_by === null || row.published_by === undefined ? null : String(row.published_by),
+    publishedAt: (row.published_at as Date | null) ?? null,
     createdBy: String(row.created_by),
     ownerId: row.owner_id === null ? null : String(row.owner_id),
     createdAt: row.created_at as Date,
@@ -59,23 +64,19 @@ const caseSelect = `
          tc.module_id, m.name AS module_name, m.code AS module_code,
          tc.suite_id, tc.title, tc.description, tc.preconditions, tc.expected_result,
          tc.test_type, tc.priority, tc.severity, tc.status, tc.approval_status,
-         tc.created_by, tc.owner_id, tc.created_at, tc.updated_at
+         tc.created_by, tc.owner_id, tc.is_published, tc.published_by, tc.published_at,
+         tc.created_at, tc.updated_at
     FROM test_cases tc
     JOIN projects p ON p.id = tc.project_id
     JOIN modules m ON m.id = tc.module_id`;
 
 function visibleCaseWhere(user: AccessUser, params: unknown[]) {
-  if (isAdmin(user.role)) return "WHERE tc.is_active = TRUE";
   params.push(user.id);
   const u = `$${params.length}`;
-  return `WHERE tc.is_active = TRUE AND (
-    EXISTS (
-      SELECT 1 FROM project_assignments pa
-       WHERE pa.project_id = tc.project_id AND pa.assignee_id = ${u} AND pa.is_active = TRUE
-    ) OR EXISTS (
-      SELECT 1 FROM test_assignments ta
-       WHERE ta.module_id = tc.module_id AND ta.assignee_id = ${u} AND ta.is_active = TRUE
-    )
+  return `WHERE tc.is_active = TRUE AND EXISTS (
+    SELECT 1 FROM projects vp
+    JOIN organization_members om ON om.organization_id = vp.organization_id
+    WHERE vp.id = tc.project_id AND om.user_id = ${u} AND om.is_active = TRUE
   )`;
 }
 
@@ -207,4 +208,22 @@ export async function updateTestCase(caseId: number, input: Omit<CaseInput, "cre
   } finally {
     client.release();
   }
+}
+
+export async function setTestCasePublished(input: {
+  caseId: number;
+  published: boolean;
+  publishedBy: string;
+}): Promise<boolean> {
+  const result = await pool.query(
+    `UPDATE test_cases
+        SET is_published = $2,
+            published_by = CASE WHEN $2 THEN $3 ELSE NULL END,
+            published_at = CASE WHEN $2 THEN now() ELSE NULL END,
+            updated_at = now()
+      WHERE id = $1 AND is_active = TRUE
+      RETURNING id`,
+    [input.caseId, input.published, input.publishedBy],
+  );
+  return (result.rowCount ?? 0) > 0;
 }

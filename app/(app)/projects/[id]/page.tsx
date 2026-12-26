@@ -111,12 +111,12 @@ async function ProjectDetailContent({ params }: Props) {
               <p className="text-xs font-semibold uppercase tracking-wide text-muted">Project source</p>
               <div className="mt-2 flex flex-wrap items-center gap-2">
                 {project.sourceType === "GIT" ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-slate-100 px-2.5 py-1 text-xs font-medium text-slate-700">
-                    <GitBranch className="h-3.5 w-3.5" aria-hidden="true" /> GitHub / Git
+                  <span className="ui-badge ui-badge-info">
+                    <GitBranch className="h-3 w-3" aria-hidden="true" /> GitHub / Git
                   </span>
                 ) : project.sourceType === "LOCAL" ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-1 text-xs font-medium text-amber-800 ring-1 ring-amber-200">
-                    <FolderOpenDot className="h-3.5 w-3.5" aria-hidden="true" /> Local folder
+                  <span className="ui-badge ui-badge-warning">
+                    <FolderOpenDot className="h-3 w-3" aria-hidden="true" /> Local folder
                   </span>
                 ) : (
                   <span className="text-sm text-muted">No source configured.</span>
@@ -394,7 +394,7 @@ async function ProjectDetailContent({ params }: Props) {
                     <td className="py-2 pr-4 text-center"><Link href={`/test-cases/${tc.id}`} className="underline">{tc.title}</Link></td>
                     <td className="py-2 pr-4 text-muted text-center">{tc.moduleName}</td>
                     <td className="py-2 pr-4 text-center">{tc.testType}</td>
-                    <td className="py-2 pr-4 text-center">{tc.status}</td>
+                    <td className="py-2 pr-4 text-center"><StatusBadge value={tc.status} /></td>
                     <td className="py-2 text-muted text-center">{tc.updatedAt.toISOString().slice(0, 10)}</td>
                   </tr>
                 ))}
@@ -466,6 +466,7 @@ async function ProjectDetailContent({ params }: Props) {
                   <span className="flex flex-wrap items-center gap-2">
                     <span className="font-semibold text-ink">Run #{run.id}</span>
                     <StatusBadge value={run.status} />
+                    <StatusBadge value={run.sourceType} label={run.sourceType === "LOCAL" ? "Local" : "Git"} />
                     <span className="ui-badge ui-badge-neutral">{run.sourceType === "LOCAL" ? "Local" : "Git"}</span>
                     {run.sourceType === "GIT" && <span className="text-xs text-muted">{run.branch}</span>}
                   </span>
@@ -604,7 +605,7 @@ async function ProjectDetailContent({ params }: Props) {
                 {runs.map((run) => (
                   <tr key={run.id} className="border-t">
                     <td className="py-2 pr-4 text-center"><Link href={`/runs/${run.id}`} className="underline">#{run.id} {run.name}</Link></td>
-                    <td className="py-2 pr-4 text-center">{run.status}</td>
+                    <td className="py-2 pr-4 text-center"><StatusBadge value={run.status} /></td>
                     <td className="py-2 pr-4 text-muted text-center">{run.commandLabel || "—"}</td>
                     <td className="py-2 text-muted text-center">{run.createdAt.toISOString().slice(0, 19).replace("T", " ")}</td>
                   </tr>
@@ -638,9 +639,7 @@ async function ProjectDetailContent({ params }: Props) {
                     <td className="py-2 pr-4 text-center">{g.name}{!g.enabled ? <span className="text-muted"> (disabled)</span> : ""}</td>
                     <td className="py-2 pr-4 text-muted text-center">{qualityGateTypeLabel(g.policyType)}</td>
                     <td className="py-2 pr-4 text-center">
-                      <span className={g.status === "PASS" ? "text-success" : g.status === "FAIL" ? "text-danger" : "text-muted"}>
-                        {g.status}
-                      </span>
+                      <StatusBadge value={g.status} />
                     </td>
                     <td className="py-2 text-muted text-center">{g.reason}</td>
                   </tr>

@@ -10,6 +10,7 @@
  *   TESTHUB_URL             Base URL of TestHub (e.g. https://testhub.vercel.app)
  *   TESTHUB_WEBHOOK_SECRET  Shared secret matching TESTHUB_WEBHOOK_SECRET on Vercel
  *   TESTHUB_PROJECT_ID      Numeric project ID in TestHub
+ *   TESTHUB_ASSIGNMENT_ID   Optional active module assignment ID
  *   TESTHUB_SOURCE          Webhook source name (default: "local-cli")
  */
 import { spawnSync } from "node:child_process";
@@ -38,14 +39,17 @@ async function main() {
   const baseUrl = (args.url || process.env.TESTHUB_URL || "").trim().replace(/\/+$/, "");
   const secret = (args.secret || process.env.TESTHUB_WEBHOOK_SECRET || "").trim();
   const projectId = Number(args.project || process.env.TESTHUB_PROJECT_ID || "");
+  const assignmentRaw = (args.assignment || process.env.TESTHUB_ASSIGNMENT_ID || "").trim();
+  const assignmentId = assignmentRaw ? Number(assignmentRaw) : null;
   const source = (args.source || process.env.TESTHUB_SOURCE || "local-cli").trim();
   const cmd = (args.cmd || "").trim();
   const cwd = path.resolve(args.cwd || process.cwd());
   const runName = (args.name || `Local: ${path.basename(cwd)} (${cmd})`).slice(0, 120);
 
-  if (!baseUrl || !secret || !Number.isInteger(projectId) || projectId <= 0 || !cmd) {
+  if (!baseUrl || !secret || !Number.isInteger(projectId) || projectId <= 0 || !cmd ||
+      (assignmentId !== null && (!Number.isSafeInteger(assignmentId) || assignmentId <= 0))) {
     console.error(
-      "Usage: node scripts/push-local-run.mjs --url <TESTHUB_URL> --project <ID> --secret <WEBHOOK_SECRET> --cmd \"<command>\" [--cwd <dir>] [--source local-cli] [--name \"Run name\"]",
+      "Usage: node scripts/push-local-run.mjs --url <TESTHUB_URL> --project <ID> --secret <WEBHOOK_SECRET> --cmd \"<command>\" [--assignment <ID>] [--cwd <dir>] [--source local-cli] [--name \"Run name\"]",
     );
     process.exit(1);
   }
@@ -62,6 +66,12 @@ async function main() {
   const passed = child.status === 0;
   const event = passed ? "RUN_COMPLETED" : "RUN_FAILED";
   const externalId = `local-${Date.now()}-${crypto.randomBytes(4).toString("hex")}`;
+  const gitValue = (args) => {
+    const result = spawnSync("git", args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+    return result.status === 0 ? result.stdout.trim() : "";
+  };
+  const branch = gitValue(["rev-parse", "--abbrev-ref", "HEAD"]);
+  const commitSha = gitValue(["rev-parse", "HEAD"]);
 
   console.log(`\nLocal command ${passed ? "PASSED" : "FAILED"} in ${durationSec}s. Reporting ${event} to ${baseUrl}...`);
 
@@ -77,6 +87,11 @@ async function main() {
       event,
       externalId,
       runName,
+      ...(assignmentId ? { assignmentId } : {}),
+      actor: process.env.USERNAME || process.env.USER || "",
+      branch,
+      commitSha,
+      testSuiteStatus: passed ? "PASSED" : "FAILED",
     }),
   });
 

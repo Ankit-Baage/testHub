@@ -2,7 +2,6 @@ import "server-only";
 
 import { pool } from "../db";
 import type { AccessUser } from "../auth/permissions";
-import { isAdmin } from "../../config/auth";
 
 export type RunRow = {
   id: number;
@@ -26,6 +25,21 @@ export type RunRow = {
   cancelRequestedAt: Date | null;
   createdAt: Date;
   updatedAt: Date;
+  moduleId: number | null;
+  assignmentId: number | null;
+  externalSource: string;
+  externalRunId: string;
+  externalActor: string;
+  branch: string;
+  commitSha: string;
+  pullRequestUrl: string;
+  reportUrl: string;
+  minimumGateStatus: string;
+  testSuiteStatus: string;
+  testsTotal: number | null;
+  testsPassed: number | null;
+  testsFailed: number | null;
+  testsSkipped: number | null;
 };
 
 function mapRun(row: Record<string, unknown>): RunRow {
@@ -51,6 +65,21 @@ function mapRun(row: Record<string, unknown>): RunRow {
     cancelRequestedAt: (row.cancel_requested_at as Date | null) ?? null,
     createdAt: row.created_at as Date,
     updatedAt: row.updated_at as Date,
+    moduleId: row.module_id === null ? null : Number(row.module_id),
+    assignmentId: row.assignment_id === null ? null : Number(row.assignment_id),
+    externalSource: String(row.external_source ?? ""),
+    externalRunId: String(row.external_run_id ?? ""),
+    externalActor: String(row.external_actor ?? ""),
+    branch: String(row.branch ?? ""),
+    commitSha: String(row.commit_sha ?? ""),
+    pullRequestUrl: String(row.pull_request_url ?? ""),
+    reportUrl: String(row.report_url ?? ""),
+    minimumGateStatus: String(row.minimum_gate_status ?? ""),
+    testSuiteStatus: String(row.test_suite_status ?? ""),
+    testsTotal: row.tests_total === null || row.tests_total === undefined ? null : Number(row.tests_total),
+    testsPassed: row.tests_passed === null || row.tests_passed === undefined ? null : Number(row.tests_passed),
+    testsFailed: row.tests_failed === null || row.tests_failed === undefined ? null : Number(row.tests_failed),
+    testsSkipped: row.tests_skipped === null || row.tests_skipped === undefined ? null : Number(row.tests_skipped),
   };
 }
 
@@ -59,21 +88,21 @@ const select = `
          r.command_label, r.command, r.working_directory, r.environment_name,
          r.summary, r.error_summary, r.log_storage_path,
          r.triggered_by, u.name AS triggered_by_name,
-         r.started_at, r.finished_at, r.cancel_requested_at, r.created_at, r.updated_at
+         r.started_at, r.finished_at, r.cancel_requested_at, r.created_at, r.updated_at,
+         r.module_id, r.assignment_id, r.external_source, r.external_run_id, r.external_actor,
+         r.branch, r.commit_sha, r.pull_request_url, r.report_url, r.minimum_gate_status,
+         r.test_suite_status, r.tests_total, r.tests_passed, r.tests_failed, r.tests_skipped
     FROM test_runs r
     JOIN projects p ON p.id = r.project_id
     LEFT JOIN users u ON u.id = r.triggered_by`;
 
 export async function listRunsForUser(user: AccessUser, projectId?: number): Promise<RunRow[]> {
   const params: unknown[] = [];
-  let where = "WHERE TRUE";
-  if (!isAdmin(user.role)) {
-    params.push(user.id);
-    where += ` AND (
-      EXISTS (SELECT 1 FROM project_assignments pa WHERE pa.project_id = r.project_id AND pa.assignee_id = $${params.length} AND pa.is_active = TRUE)
-      OR EXISTS (SELECT 1 FROM test_assignments ta WHERE ta.project_id = r.project_id AND ta.assignee_id = $${params.length} AND ta.is_active = TRUE)
-    )`;
-  }
+  params.push(user.id);
+  let where = `WHERE EXISTS (
+    SELECT 1 FROM organization_members om
+    WHERE om.organization_id = p.organization_id AND om.user_id = $${params.length} AND om.is_active = TRUE
+  )`;
   if (projectId) {
     params.push(projectId);
     where += ` AND r.project_id = $${params.length}`;
@@ -84,14 +113,11 @@ export async function listRunsForUser(user: AccessUser, projectId?: number): Pro
 
 export async function getRunById(user: AccessUser, runId: number): Promise<RunRow | null> {
   const params: unknown[] = [runId];
-  let where = "WHERE r.id = $1";
-  if (!isAdmin(user.role)) {
-    params.push(user.id);
-    where += ` AND (
-      EXISTS (SELECT 1 FROM project_assignments pa WHERE pa.project_id = r.project_id AND pa.assignee_id = $${params.length} AND pa.is_active = TRUE)
-      OR EXISTS (SELECT 1 FROM test_assignments ta WHERE ta.project_id = r.project_id AND ta.assignee_id = $${params.length} AND ta.is_active = TRUE)
-    )`;
-  }
+  params.push(user.id);
+  const where = `WHERE r.id = $1 AND EXISTS (
+    SELECT 1 FROM organization_members om
+    WHERE om.organization_id = p.organization_id AND om.user_id = $2 AND om.is_active = TRUE
+  )`;
   const result = await pool.query(`${select} ${where}`, params);
   const row = result.rows[0];
   return row ? mapRun(row) : null;

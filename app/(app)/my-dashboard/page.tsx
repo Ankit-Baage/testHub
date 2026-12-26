@@ -18,7 +18,7 @@ import {
 } from "lucide-react";
 import { Avatar } from "../../../components/ui/Avatar";
 import { StatCard } from "../../../components/ui/StatCard";
-import { StatusBadge } from "../../../components/ui/StatusBadge";
+import { StatusBadge, statusBarClass } from "../../../components/ui/StatusBadge";
 import { requireTester } from "../../../lib/auth/session";
 import { getUserProfileById } from "../../../lib/auth/users";
 import { avatarUrlForUser } from "../../../lib/data/avatar-paths";
@@ -37,13 +37,7 @@ export const metadata = { title: "My Dashboard — TestHub" };
 
 
 
-function barClass(status: string): string {
-  if (["PASS", "PASSED", "COMPLETED", "APPROVED"].includes(status)) return "bg-emerald-500";
-  if (["FAIL", "FAILED", "CHANGES_REQUESTED", "ERROR"].includes(status)) return "bg-rose-500";
-  if (["BLOCKED", "CANCELLED", "SKIPPED"].includes(status)) return "bg-amber-500";
-  if (["RUNNING", "QUEUED", "PENDING", "IN_PROGRESS", "SUBMITTED"].includes(status)) return "bg-sky-500";
-  return "bg-slate-400";
-}
+const barClass = statusBarClass;
 
 function MiniTrend({ series }: { series: TrendSeries }) {
   const max = Math.max(1, ...series.points.map((p) => p.total));

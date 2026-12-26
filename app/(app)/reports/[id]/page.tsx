@@ -23,7 +23,7 @@ import { ReportForm } from "../../../../components/ui/ReportForm";
 import { SelectField } from "../../../../components/ui/SelectField";
 import { TextAreaField } from "../../../../components/ui/TextAreaField";
 import { TextField } from "../../../../components/ui/TextField";
-import { addReportCommentAction, reviewReportAction, resubmitReportAction } from "../../../../features/reports/actions";
+import { addReportCommentAction, reviewReportAction, resubmitReportAction, setReportPublishedAction } from "../../../../features/reports/actions";
 
 export const metadata = { title: "Report — TestHub" };
 
@@ -79,6 +79,17 @@ async function ReportDetailContent({ params, searchParams }: Props) {
         icon={FileText}
       />
 
+      {admin && <section className="ui-card flex flex-wrap items-center justify-between gap-3 p-4">
+        <div>
+          <h2 className="font-medium">Organization publication</h2>
+          <p className="mt-1 text-sm text-muted">{report.isPublished ? "Published as an official report for all active organization members." : "Tester work is already shared with active organization members. Publish this report to mark it as an official report."}</p>
+        </div>
+        <ActionForm action={setReportPublishedAction} submitLabel={report.isPublished ? "Unpublish report" : "Publish report"} className="flex items-center gap-2">
+          <input type="hidden" name="reportId" value={report.id} />
+          <input type="hidden" name="published" value={String(!report.isPublished)} />
+        </ActionForm>
+      </section>}
+
       <section className="ui-card p-4">
         <div className="flex items-center justify-between gap-3">
           <h2 className="font-medium">Version snapshot</h2>
@@ -120,7 +131,7 @@ async function ReportDetailContent({ params, searchParams }: Props) {
                 {versionExecutions.map((e) => (
                   <tr key={e.id} className="border-t">
                     <td className="py-2 pr-4"><Link href={`/test-cases/${e.testCaseId}`} className="underline">#{e.testCaseId} {e.caseTitle}</Link></td>
-                    <td className="py-2 pr-4">{e.status}</td>
+                    <td className="py-2 pr-4"><StatusBadge value={e.status} /></td>
                     <td className="py-2 pr-4">{e.testerName}</td>
                     <td className="py-2 text-muted">{e.completedAt ? e.completedAt.toISOString().slice(0, 19).replace("T", " ") : "—"}</td>
                   </tr>
@@ -141,7 +152,7 @@ async function ReportDetailContent({ params, searchParams }: Props) {
                 {versionRuns.map((r) => (
                   <tr key={r.id} className="border-t">
                     <td className="py-2 pr-4"><Link href={`/runs/${r.id}`} className="underline">#{r.id} {r.name}</Link></td>
-                    <td className="py-2 pr-4">{r.status}</td>
+                    <td className="py-2 pr-4"><StatusBadge value={r.status} /></td>
                     <td className="py-2 pr-4 text-muted">{r.commandLabel || "—"}</td>
                     <td className="py-2 text-muted">{r.finishedAt ? r.finishedAt.toISOString().slice(0, 19).replace("T", " ") : "—"}</td>
                   </tr>
@@ -158,7 +169,7 @@ async function ReportDetailContent({ params, searchParams }: Props) {
           <ul className="mt-3 space-y-3">
             {reviews.map((rv) => (
               <li key={rv.id} className="border-t pt-3 text-sm">
-                <div className="font-medium">{rv.decision} <span className="font-normal text-muted">by {rv.reviewerName} on v{versions.find((v) => v.id === rv.reportVersionId)?.versionNumber ?? rv.reportVersionId} · {rv.createdAt.toISOString().slice(0, 19).replace("T", " ")}</span></div>
+                <div className="font-medium"><StatusBadge value={rv.decision} /> <span className="font-normal text-muted">by {rv.reviewerName} on v{versions.find((v) => v.id === rv.reportVersionId)?.versionNumber ?? rv.reportVersionId} · {rv.createdAt.toISOString().slice(0, 19).replace("T", " ")}</span></div>
                 {rv.comment && <p className="mt-1 whitespace-pre-wrap text-ink">{rv.comment}</p>}
               </li>
             ))}
@@ -228,7 +239,7 @@ async function ReportDetailContent({ params, searchParams }: Props) {
                         <tr key={e.id} className="border-t">
                           <td className="px-3 py-2"><input type="checkbox" name="manualExecutionIds" value={e.id} defaultChecked={selectedManualIds.has(e.id)} /></td>
                           <td className="px-3 py-2">#{e.testCaseId} {e.caseTitle}</td>
-                          <td className="px-3 py-2">{e.status}</td>
+                          <td className="px-3 py-2"><StatusBadge value={e.status} /></td>
                           <td className="px-3 py-2 text-muted">{e.completedAt ? e.completedAt.toISOString().slice(0, 19).replace("T", " ") : "—"}</td>
                         </tr>
                       ))}
@@ -249,7 +260,7 @@ async function ReportDetailContent({ params, searchParams }: Props) {
                         <tr key={r.id} className="border-t">
                           <td className="px-3 py-2"><input type="checkbox" name="runIds" value={r.id} defaultChecked={selectedRunIds.has(r.id)} /></td>
                           <td className="px-3 py-2">#{r.id} {r.name}</td>
-                          <td className="px-3 py-2">{r.status}</td>
+                          <td className="px-3 py-2"><StatusBadge value={r.status} /></td>
                           <td className="px-3 py-2 text-muted">{r.commandLabel || "—"}</td>
                         </tr>
                       ))}

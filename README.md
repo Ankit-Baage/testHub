@@ -1,6 +1,6 @@
 # Test Hub
 
-Internal QA automation and test management platform. Built in phases; current state: **Phase 8C - Local folder test runs and per-run report folders**. See `PROJECT_AUDIT.md` for the audit and `IMPLEMENTATION_PLAN.md` for the approved roadmap.
+Internal QA automation and test management platform. Built in phases; current state: **Phase 9 - Shared organization work and CI attribution**. See `PROJECT_AUDIT.md` for the audit and `IMPLEMENTATION_PLAN.md` for the approved roadmap.
 
 ## Current state
 
@@ -37,7 +37,7 @@ Internal QA automation and test management platform. Built in phases; current st
    docker compose up -d
    ```
 
-4. Apply migrations (creates `repo_test_runs`/`repo_test_run_steps` and adds Phase 8C source/report columns):
+4. Apply migrations (creates repo/local run tables, source/report fields, and shared CI work fields):
 
    ```bash
    npm run db:setup
@@ -135,10 +135,43 @@ The worker is a separate process; it executes only server-allowlisted commands a
 
 ## CI webhooks (Phase 7F)
 
-- `/webhooks` lets admins configure one inbound webhook source per project and choose accepted events (`RUN_COMPLETED`, `RUN_FAILED`, `RUN_CANCELLED`); testers see only configs for assigned projects.
-- `POST /api/webhooks/ci` verifies `TESTHUB_WEBHOOK_SECRET` from the `x-testhub-webhook-secret` header, accepts only the small allowlisted JSON shape (`projectId`, `source`, `event`, `externalId`, optional `runName`), and rate-limits failed secret attempts.
-- Verified events create real run records with `trigger = WEBHOOK` and mapped statuses only; no local command is executed, no outbound CI call is made, and no test results are invented.
-- Replaying the same `(projectId, externalId, event)` returns the original run instead of creating a duplicate. No live CI provider was exercised in this session.
+- `/webhooks` lets admins configure one inbound webhook source per project and choose accepted events (`RUN_COMPLETED`, `RUN_FAILED`, `RUN_CANCELLED`).
+- `POST /api/webhooks/ci` verifies `TESTHUB_WEBHOOK_SECRET` from the `x-testhub-webhook-secret` header, accepts a strict allowlisted JSON body, and rate-limits failed secret attempts.
+- Verified events create real run records with trigger `WEBHOOK`; tests run in GitHub Actions or another CI provider, not inside the webhook request. Replaying the same `(projectId, externalId, event)` returns the original run.
+
+## Shared team work and GitHub CI results (Phase 9)
+
+- Run `npm run db:setup` after pulling this change to apply `015_shared_ci_work.sql`.
+- `/work`, test cases, manual executions, project-linked repository runs, and CI runs are readable by every active member of the project's organization. Writes and assignment changes continue to use the existing project/module access checks.
+- Test case publication is an admin action that marks a case as an official organization test. Reports and tester work are visible to all active organization members; an admin can publish a report as an official report.
+- CI callbacks may attach `assignmentId`, `moduleId`, `actor`, `branch`, `commitSha`, `pullRequestUrl`, `reportUrl`, `minimumGateStatus`, `testSuiteStatus`, and the four test counts. Supplied assignments and modules are checked against the stated project. A linked run appears on `/work` and `/runs`.
+- For a local workstation run, `npm run push-local-run -- --url <TESTHUB_URL> --project <PROJECT_ID> --assignment <ASSIGNMENT_ID> --secret <WEBHOOK_SECRET> --cmd "npm test"` runs the command locally and posts its status, current Git branch/commit, and optional assignment link to Test Hub. The assignment flag can also come from `TESTHUB_ASSIGNMENT_ID`.
+- For GitHub, configure `TESTHUB_WEBHOOK_SECRET` on the Test Hub server and save a project/source config under **Webhooks**. In the repository, add Actions secret `TESTHUB_WEBHOOK_SECRET` with the same value, and configure `TESTHUB_URL`, `TESTHUB_PROJECT_ID`, and (for assigned work) `TESTHUB_ASSIGNMENT_ID`. The source must match the saved source name, such as `github-actions`.
+- Add an always-run callback step after the repository's minimum gate and module test steps. POST to `${TESTHUB_URL}/api/webhooks/ci` with header `x-testhub-webhook-secret`, choosing `RUN_COMPLETED` for success or `RUN_FAILED` for failure. Include the GitHub run, commit, branch and gate/test outcomes. Use the GitHub Actions run URL as `reportUrl`; upload detailed JUnit or other test reports as workflow artifacts if the test runner produces them. This callback records the outcome in Test Hub; the actual test commands still run in GitHub Actions.
+
+Example body (the workflow should construct success/failure event and omit unavailable optional fields):
+
+```json
+{
+  "projectId": 12,
+  "assignmentId": 34,
+  "source": "github-actions",
+  "event": "RUN_COMPLETED",
+  "externalId": "github-run-123456789",
+  "runName": "admin-frontend tests",
+  "actor": "manisha",
+  "branch": "qa/login-auth-tests",
+  "commitSha": "0123456789abcdef0123456789abcdef01234567",
+  "pullRequestUrl": "https://github.com/owner/repo/pull/42",
+  "reportUrl": "https://github.com/owner/repo/actions/runs/123456789",
+  "minimumGateStatus": "PASSED",
+  "testSuiteStatus": "PASSED",
+  "testsTotal": 3,
+  "testsPassed": 3,
+  "testsFailed": 0,
+  "testsSkipped": 0
+}
+```
 
 ## AI-assisted drafts (Phase 7G)
 
