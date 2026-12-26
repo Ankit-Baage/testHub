@@ -17,6 +17,7 @@ export type TestCaseRow = {
   testType: string;
   priority: string;
   status: string;
+  isPublished: boolean;
   updatedAt: string;
 };
 
@@ -64,6 +65,15 @@ const columns: UiColumnDef<TestCaseRow>[] = [
   helper.accessor("status", {
     header: "Status",
     cell: (info) => <StatusBadge value={info.getValue()} />,
+  }),
+  helper.accessor("isPublished", {
+    header: "Sharing",
+    cell: (info) => (
+      <StatusBadge
+        value={info.getValue() ? "APPROVED" : "DRAFT"}
+        label={info.getValue() ? "Published" : "Team work"}
+      />
+    ),
   }),
   helper.accessor("updatedAt", {
     header: "Updated",

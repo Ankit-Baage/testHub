@@ -49,6 +49,7 @@ async function RunDetailContent({ params }: Props) {
         <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
           <div><dt className="text-muted">Command label</dt><dd>{run.commandLabel || "—"}</dd></div>
           <div><dt className="text-muted">Environment</dt><dd>{run.environmentName || "—"}</dd></div>
+          {run.moduleName && <div><dt className="text-muted">Module</dt><dd>{run.moduleName}{run.moduleCode ? ` (${run.moduleCode})` : ""}</dd></div>}
           <div><dt className="text-muted">Triggered by</dt><dd>{run.triggeredByName || "—"}</dd></div>
           <div><dt className="text-muted">Cancel requested</dt><dd>{run.cancelRequestedAt ? run.cancelRequestedAt.toISOString().slice(0, 19).replace("T", " ") : "—"}</dd></div>
           <div><dt className="text-muted">Started</dt><dd>{run.startedAt ? run.startedAt.toISOString().slice(0, 19).replace("T", " ") : "—"}</dd></div>

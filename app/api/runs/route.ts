@@ -24,15 +24,22 @@ export async function POST(request: Request) {
   const input = (body ?? {}) as Record<string, unknown>;
   try {
     const projectId = parseId(input.projectId, "projectId");
+    const moduleId = input.moduleId !== undefined && input.moduleId !== null && String(input.moduleId).trim() !== ""
+      ? parseId(input.moduleId, "moduleId")
+      : null;
     const name = parseText(input.name, "name", 120);
     const commandLabel = parseText(input.commandLabel, "commandLabel", 120);
     const environmentName = parseText(input.environmentName, "environmentName", 120, false);
     const project = await pool.query("SELECT id FROM projects WHERE id=$1 AND is_active=TRUE", [projectId]);
     if ((project.rowCount ?? 0) === 0) return NextResponse.json({ error: "Project not found." }, { status: 404 });
+    if (moduleId !== null) {
+      const mod = await pool.query("SELECT id FROM modules WHERE id=$1 AND project_id=$2 AND is_active=TRUE", [moduleId, projectId]);
+      if ((mod.rowCount ?? 0) === 0) return NextResponse.json({ error: "Module not found in this project." }, { status: 404 });
+    }
     const selected = getAllowedRunCommands().find((c) => c.label === commandLabel);
     if (!selected) return NextResponse.json({ error: "Selected command is not allowed." }, { status: 400 });
     const runId = await createRun({
-      projectId, name, commandLabel: selected.label, command: selected.command,
+      projectId, moduleId, name, commandLabel: selected.label, command: selected.command,
       workingDirectory: selected.workingDirectory ?? "", environmentName, triggeredBy: result.user.id,
     });
     try {

@@ -26,6 +26,8 @@ export type RunRow = {
   createdAt: Date;
   updatedAt: Date;
   moduleId: number | null;
+  moduleName: string | null;
+  moduleCode: string | null;
   assignmentId: number | null;
   externalSource: string;
   externalRunId: string;
@@ -66,6 +68,8 @@ function mapRun(row: Record<string, unknown>): RunRow {
     createdAt: row.created_at as Date,
     updatedAt: row.updated_at as Date,
     moduleId: row.module_id === null ? null : Number(row.module_id),
+    moduleName: row.module_name ? String(row.module_name) : null,
+    moduleCode: row.module_code ? String(row.module_code) : null,
     assignmentId: row.assignment_id === null ? null : Number(row.assignment_id),
     externalSource: String(row.external_source ?? ""),
     externalRunId: String(row.external_run_id ?? ""),
@@ -89,11 +93,13 @@ const select = `
          r.summary, r.error_summary, r.log_storage_path,
          r.triggered_by, u.name AS triggered_by_name,
          r.started_at, r.finished_at, r.cancel_requested_at, r.created_at, r.updated_at,
-         r.module_id, r.assignment_id, r.external_source, r.external_run_id, r.external_actor,
+         r.module_id, m.name AS module_name, m.code AS module_code,
+         r.assignment_id, r.external_source, r.external_run_id, r.external_actor,
          r.branch, r.commit_sha, r.pull_request_url, r.report_url, r.minimum_gate_status,
          r.test_suite_status, r.tests_total, r.tests_passed, r.tests_failed, r.tests_skipped
     FROM test_runs r
     JOIN projects p ON p.id = r.project_id
+    LEFT JOIN modules m ON m.id = r.module_id
     LEFT JOIN users u ON u.id = r.triggered_by`;
 
 export async function listRunsForUser(user: AccessUser, projectId?: number): Promise<RunRow[]> {
@@ -131,6 +137,7 @@ export async function getRunByIdAdmin(runId: number): Promise<RunRow | null> {
 
 export async function createRun(input: {
   projectId: number;
+  moduleId?: number | null;
   name: string;
   commandLabel: string;
   command: string;
@@ -140,10 +147,19 @@ export async function createRun(input: {
 }): Promise<number> {
   const result = await pool.query(
     `INSERT INTO test_runs
-      (project_id, source, status, trigger, triggered_by, name, command_label, command, working_directory, environment_name)
-     VALUES ($1, 'AUTOMATED', 'QUEUED', 'MANUAL', $2, $3, $4, $5, $6, $7)
+      (project_id, module_id, source, status, trigger, triggered_by, name, command_label, command, working_directory, environment_name)
+     VALUES ($1, $2, 'AUTOMATED', 'QUEUED', 'MANUAL', $3, $4, $5, $6, $7, $8)
      RETURNING id`,
-    [input.projectId, input.triggeredBy, input.name, input.commandLabel, input.command, input.workingDirectory, input.environmentName],
+    [
+      input.projectId,
+      input.moduleId ?? null,
+      input.triggeredBy,
+      input.name,
+      input.commandLabel,
+      input.command,
+      input.workingDirectory,
+      input.environmentName,
+    ],
   );
   return Number(result.rows[0].id);
 }

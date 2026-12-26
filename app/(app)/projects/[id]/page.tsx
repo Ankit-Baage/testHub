@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
-import { ExternalLink, FileText, FolderKanban, FolderOpenDot, GitBranch, History } from "lucide-react";
+import { FileText, FolderKanban, FolderOpenDot, GitBranch, History } from "lucide-react";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import { ConnectivityFallback } from "../../../../components/ui/ConnectivityFallback";
 import { Collapsible } from "../../../../components/ui/Collapsible";
@@ -19,6 +19,7 @@ import { getAllowedRunCommands } from "../../../../lib/queue/runs";
 import { assignmentStatuses, formatStatus } from "../../../../lib/data/types";
 import { ActionForm } from "../../../../components/ui/ActionForm";
 import { AssignmentStatusModal } from "../../../../components/ui/AssignmentStatusModal";
+import { RepoCloneButton } from "../../../../components/ui/RepoCloneButton";
 import { SelectField } from "../../../../components/ui/SelectField";
 import { TextAreaField } from "../../../../components/ui/TextAreaField";
 import { projectSourceHref } from "../../../../lib/projects/source";
@@ -122,14 +123,11 @@ async function ProjectDetailContent({ params }: Props) {
                   <span className="text-sm text-muted">No source configured.</span>
                 )}
                 {project.sourceType === "GIT" && project.sourceLocation ? (
-                  sourceHref ? (
-                    <a href={sourceHref} target="_blank" rel="noreferrer noopener" className="inline-flex items-center gap-1.5 break-all text-sm text-brand underline decoration-brand/30 underline-offset-2">
-                      {project.sourceLocation}
-                      <ExternalLink className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                    </a>
-                  ) : (
-                    <span className="break-all text-sm text-muted">{project.sourceLocation}</span>
-                  )
+                  <RepoCloneButton
+                    projectId={project.id}
+                    repoUrl={project.sourceLocation}
+                    sourceHref={sourceHref}
+                  />
                 ) : project.sourceType === "LOCAL" && project.sourceLocation ? (
                   <span className="break-all font-mono text-xs text-ink/85">{project.sourceLocation}</span>
                 ) : null}
@@ -233,12 +231,35 @@ async function ProjectDetailContent({ params }: Props) {
             </p>
           ) : (
             <ul className="mt-3 space-y-2 text-sm">
-              {modules.map((mod) => (
-                <li key={mod.id} className="border-t pt-2">
-                  <div className="font-medium">{mod.name} <span className="text-muted">({mod.code})</span></div>
-                  {mod.description && <div className="text-muted">{mod.description}</div>}
-                </li>
-              ))}
+              {modules.map((mod) => {
+                const suggestedBranch = `qa/tests/${mod.code.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-")}`;
+                return (
+                  <li key={mod.id} className="flex flex-wrap items-start justify-between gap-2 border-t pt-2">
+                    <div>
+                      <div className="font-medium">{mod.name} <span className="text-muted">({mod.code})</span></div>
+                      {mod.description && <div className="text-muted">{mod.description}</div>}
+                      <div className="mt-1 text-xs text-muted">
+                        Tests in <code className="font-mono">tasks/</code> · Branch <code className="font-mono">{suggestedBranch}</code>
+                      </div>
+                    </div>
+                    {admin && project.sourceLocation && (
+                      <ActionForm action={startRepoRunAction} submitLabel="Run module test" pendingLabel="Starting..." size="sm" className="shrink-0">
+                        <input type="hidden" name="projectId" value={project.id} />
+                        <input type="hidden" name="sourceType" value={project.sourceType ?? "GIT"} />
+                        {project.sourceType === "LOCAL" ? (
+                          <input type="hidden" name="localPath" value={project.sourceLocation ?? ""} />
+                        ) : (
+                          <>
+                            <input type="hidden" name="repoUrl" value={project.sourceLocation ?? ""} />
+                            <input type="hidden" name="branch" value={suggestedBranch} />
+                            <input type="hidden" name="defaultBranch" value="main" />
+                          </>
+                        )}
+                      </ActionForm>
+                    )}
+                  </li>
+                );
+              })}
             </ul>
           )}
           {admin && (
@@ -579,11 +600,17 @@ async function ProjectDetailContent({ params }: Props) {
             ) : (
               <ActionForm action={createRunAction} submitLabel="Queue run" className="mt-3 space-y-3">
                 <input type="hidden" name="projectId" value={project.id} />
-                <div className="grid gap-3 sm:grid-cols-3">
+                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <label className="block text-sm">
                     <span className="ui-label">Run name</span>
                     <input name="name" required maxLength={120} placeholder="Smoke run" className="ui-input w-full" />
                   </label>
+                  <SelectField
+                    name="moduleId"
+                    label="Scope (optional)"
+                    defaultValue=""
+                    options={[{ value: "", label: "Whole project" }, ...modules.map((m) => ({ value: String(m.id), label: `${m.name} (${m.code})` }))]}
+                  />
                   <SelectField name="commandLabel" label="Allowed command" required defaultValue="" options={[{value:"",label:"Select command"}, ...allowedRunCommands.map((c) => ({ value: c.label, label: c.label }))]} />
                   <label className="block text-sm">
                     <span className="ui-label">Environment (optional)</span>

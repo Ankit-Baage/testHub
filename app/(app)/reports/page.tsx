@@ -78,7 +78,7 @@ async function ReportsContent({ searchParams }: Props) {
       </section>
 
       <section className="animate-enter space-y-3">
-        <h2 className="text-base font-bold text-ink">{admin ? "All reports" : "Your reports and published team reports"}</h2>
+        <h2 className="text-base font-bold text-ink">{admin ? "All reports" : "Team reports"}</h2>
         <RecordTable
           rows={reports.map((r) => ({
             id: r.id,
@@ -87,10 +87,10 @@ async function ReportsContent({ searchParams }: Props) {
             projectName: r.projectName,
             authorName: r.authorName,
             status: r.status,
-            publication: r.isPublished ? "Published to organization" : "Private draft",
+            publication: r.isPublished ? "Published (official)" : "Team work (unpublished)",
             updatedAt: r.updatedAt.toISOString().slice(0, 19).replace("T", " "),
           }))}
-          columns={columns.filter((c) => admin || c.key !== "authorName")}
+          columns={columns}
           searchPlaceholder="Search reports by title, project, or status..."
           emptyTitle="No reports found"
           emptyDescription="Submitted reports and drafts will appear here."

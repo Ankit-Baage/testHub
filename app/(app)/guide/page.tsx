@@ -324,15 +324,23 @@ async function GuideContent() {
             </p>
             <ol className="mt-2.5 space-y-2 text-xs leading-relaxed text-muted">
               <li>1. Tech Lead enables a webhook source (e.g. <code>github-actions</code>) for the project under <strong>Webhooks</strong>.</li>
-              <li>2. In your GitHub repo&apos;s workflow, after tests finish, send a <code>POST</code> request to <code>/api/webhooks/ci</code> with header <code>x-testhub-webhook-secret</code>:</li>
+              <li>2. Tester clicks the repo link on the project or dashboard to clone/pull locally, writes tests in <code>tasks/</code>, and pushes to a branch like <code>qa/tests/auth</code>.</li>
+              <li>3. In your GitHub repo&apos;s workflow, after tests finish, send a <code>POST</code> request to <code>/api/webhooks/ci</code> with header <code>x-testhub-webhook-secret</code>:</li>
             </ol>
             <pre className="mt-2.5 rounded-xl border border-line bg-surface p-3 font-mono text-[11px] text-ink overflow-x-auto">
 {`{
   "projectId": 1,
+  "moduleId": 2,
+  "assignmentId": 5,
   "source": "github-actions",
   "event": "RUN_COMPLETED",
   "externalId": "gh-run-12345",
-  "runName": "CI: main"
+  "runName": "CI: qa/tests/auth",
+  "branch": "qa/tests/auth",
+  "testsTotal": 12,
+  "testsPassed": 12,
+  "testsFailed": 0,
+  "testsSkipped": 0
 }`}
             </pre>
             <p className="mt-2 text-xs text-muted">

@@ -8,6 +8,8 @@ export type ProjectAssignmentRow = {
   projectId: number;
   projectName: string;
   projectCode: string;
+  projectSourceType: string | null;
+  projectSourceLocation: string | null;
   assigneeId: string;
   assigneeName: string;
   assigneeEmail: string;
@@ -26,6 +28,8 @@ export type ModuleAssignmentRow = {
   projectId: number;
   projectName: string;
   projectCode: string;
+  projectSourceType: string | null;
+  projectSourceLocation: string | null;
   moduleId: number;
   moduleName: string;
   moduleCode: string;
@@ -117,6 +121,8 @@ function mapProjectAssignment(row: Record<string, unknown>): ProjectAssignmentRo
     projectId: Number(row.project_id),
     projectName: String(row.project_name),
     projectCode: String(row.project_code),
+    projectSourceType: row.project_source_type ? String(row.project_source_type) : null,
+    projectSourceLocation: row.project_source_location ? String(row.project_source_location) : null,
     assigneeId: String(row.assignee_id),
     assigneeName: String(row.assignee_name),
     assigneeEmail: String(row.assignee_email),
@@ -137,6 +143,8 @@ function mapModuleAssignment(row: Record<string, unknown>): ModuleAssignmentRow 
     projectId: Number(row.project_id),
     projectName: String(row.project_name),
     projectCode: String(row.project_code),
+    projectSourceType: row.project_source_type ? String(row.project_source_type) : null,
+    projectSourceLocation: row.project_source_location ? String(row.project_source_location) : null,
     moduleId: Number(row.module_id),
     moduleName: String(row.module_name),
     moduleCode: String(row.module_code),
@@ -156,6 +164,7 @@ function mapModuleAssignment(row: Record<string, unknown>): ModuleAssignmentRow 
 
 const projectAssignmentSelect = `
   SELECT pa.id, pa.project_id, p.name AS project_name, p.code AS project_code,
+         p.source_type AS project_source_type, p.source_location AS project_source_location,
          pa.assignee_id, u.name AS assignee_name, u.email AS assignee_email,
          pa.assigned_by, ab.name AS assigned_by_name,
          pa.status, pa.due_date, pa.note, pa.is_active, pa.created_at, pa.updated_at
@@ -166,6 +175,7 @@ const projectAssignmentSelect = `
 
 const moduleAssignmentSelect = `
   SELECT ta.id, ta.project_id, p.name AS project_name, p.code AS project_code,
+         p.source_type AS project_source_type, p.source_location AS project_source_location,
          ta.module_id, m.name AS module_name, m.code AS module_code,
          ta.assignee_id, u.name AS assignee_name, u.email AS assignee_email,
          ta.assigned_by, ab.name AS assigned_by_name,

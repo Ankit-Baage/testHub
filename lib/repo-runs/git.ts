@@ -1,4 +1,7 @@
 import { spawn } from "node:child_process";
+import fs from "node:fs";
+import path from "node:path";
+import { getAllowedLocalRoots } from "./local";
 
 export type RepoProvider = "github" | "gitlab" | "bitbucket" | "git";
 
@@ -165,9 +168,27 @@ export function gitCommandArgs(repoUrl: string, args: string[]): string[] {
   return [...gitAuthArgs(repoUrl), ...args];
 }
 
+export function resolveGitCommand(): string {
+  const configured = process.env.TESTHUB_GIT_BIN?.trim();
+  if (configured) return configured;
+  if (process.platform === "win32") {
+    const pathEntries = (process.env.PATH ?? "").split(path.delimiter).filter(Boolean);
+    const hasGitOnPath = pathEntries.some((dir) => fs.existsSync(path.join(dir, "git.exe")));
+    if (!hasGitOnPath) {
+      const candidates = [
+        "C:\\Program Files\\Git\\cmd\\git.exe",
+        "C:\\Program Files\\Git\\bin\\git.exe",
+      ];
+      const found = candidates.find((candidate) => fs.existsSync(candidate));
+      if (found) return found;
+    }
+  }
+  return "git";
+}
+
 function runGit(args: string[], timeoutMs: number): Promise<{ stdout: string; stderr: string; code: number }> {
   return new Promise((resolve) => {
-    const child = spawn("git", args, {
+    const child = spawn(/*turbopackIgnore: true*/ resolveGitCommand(), args, {
       windowsHide: true,
       env: buildGitCloneEnv(),
       stdio: ["ignore", "pipe", "pipe"],
@@ -263,4 +284,65 @@ export function isRepoUrlAllowedForDisplay(url: string): boolean {
   } catch {
     return false;
   }
+}
+
+export type SyncRepoResult = {
+  action: "cloned" | "pulled";
+  localPath: string;
+  branch: string;
+  hasTasksFolder: boolean;
+  repoHref: string;
+};
+
+/**
+ * Clones a project's Git repository into the local workspace root if not present,
+ * or pulls the latest commits if already cloned.
+ */
+export async function syncProjectRepository(input: {
+  projectId: number;
+  repoUrl: string;
+}): Promise<SyncRepoResult> {
+  const parsed = parseAndValidateRepoUrl(input.repoUrl);
+  const configuredRoots = getAllowedLocalRoots();
+  const baseRoot = configuredRoots[0] ?? path.join(process.cwd(), "data", "workspaces", "projects");
+  fs.mkdirSync(baseRoot, { recursive: true });
+
+  const safeRepo = parsed.repo.replace(/[^A-Za-z0-9._-]/g, "-");
+  const targetDir = path.join(/*turbopackIgnore: true*/ baseRoot, `${input.projectId}-${safeRepo}`);
+  const gitDir = path.join(targetDir, ".git");
+  const repoHref = parsed.provider === "github"
+    ? `https://github.com/${parsed.owner}/${parsed.repo}`
+    : `https://${parsed.host}/${parsed.owner}/${parsed.repo}`;
+
+  let action: "cloned" | "pulled";
+  if (fs.existsSync(gitDir)) {
+    const pull = await runGit(gitCommandArgs(parsed.repoUrl, ["-C", targetDir, "pull", "--ff-only"]), 60_000);
+    if (pull.code !== 0) {
+      const detail = sanitizeGitError(pull.stderr || pull.stdout || "Could not pull repository.");
+      throw new Error(`Git pull failed in ${targetDir}: ${detail}`);
+    }
+    action = "pulled";
+  } else {
+    if (fs.existsSync(targetDir) && fs.readdirSync(targetDir).length > 0) {
+      throw new Error(`Target folder ${targetDir} already exists and is not a git repository.`);
+    }
+    const clone = await runGit(gitCommandArgs(parsed.repoUrl, ["clone", parsed.repoUrl, targetDir]), 120_000);
+    if (clone.code !== 0) {
+      const detail = sanitizeGitError(clone.stderr || clone.stdout || "Could not clone repository.");
+      throw new Error(`Git clone failed: ${detail}`);
+    }
+    action = "cloned";
+  }
+
+  const branchRes = await runGit(["-C", targetDir, "rev-parse", "--abbrev-ref", "HEAD"], 10_000);
+  const branch = branchRes.code === 0 ? branchRes.stdout.trim() : "main";
+  const hasTasksFolder = fs.existsSync(path.join(targetDir, "tasks"));
+
+  return {
+    action,
+    localPath: targetDir,
+    branch,
+    hasTasksFolder,
+    repoHref,
+  };
 }

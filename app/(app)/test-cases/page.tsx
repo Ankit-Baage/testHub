@@ -46,6 +46,7 @@ async function TestCasesContent({ searchParams }: Props) {
             testType: tc.testType,
             priority: tc.priority,
             status: tc.status,
+            isPublished: tc.isPublished,
             updatedAt: tc.updatedAt.toISOString().slice(0, 10),
           }))}
         />

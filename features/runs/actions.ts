@@ -7,7 +7,7 @@ import { recordActivity } from "../../lib/data/activity";
 import { createRun, requestRunCancel, getRunByIdAdmin } from "../../lib/data/runs";
 import { enqueueRun, getAllowedRunCommands } from "../../lib/queue/runs";
 import { actionFailure, actionSuccess, type ActionState } from "../../lib/action-state";
-import { parsePositiveId, readText, ValidationError } from "../../lib/validation";
+import { parseOptionalId, parsePositiveId, readText, ValidationError } from "../../lib/validation";
 
 function message(error: unknown): string {
   if (error instanceof ValidationError) return error.message;
@@ -19,14 +19,24 @@ async function assertProject(projectId: number) {
   if ((result.rowCount ?? 0) === 0) throw new ValidationError("Project not found.");
 }
 
+async function assertModuleInProject(projectId: number, moduleId: number) {
+  const result = await pool.query(
+    "SELECT id FROM modules WHERE id = $1 AND project_id = $2 AND is_active = TRUE",
+    [moduleId, projectId],
+  );
+  if ((result.rowCount ?? 0) === 0) throw new ValidationError("Selected module does not belong to this project.");
+}
+
 export async function createRunAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
     const admin = await requireAdmin();
     const projectId = parsePositiveId(formData.get("projectId"), "projectId");
+    const moduleId = parseOptionalId(formData.get("moduleId"), "moduleId");
     const name = readText(formData, "name", { required: true, max: 120 });
     const commandLabel = readText(formData, "commandLabel", { required: true, max: 120 });
     const environmentName = readText(formData, "environmentName", { max: 120 });
     await assertProject(projectId);
+    if (moduleId) await assertModuleInProject(projectId, moduleId);
 
     const allowed = getAllowedRunCommands();
     const selected = allowed.find((c) => c.label === commandLabel);
@@ -36,6 +46,7 @@ export async function createRunAction(_prev: ActionState, formData: FormData): P
 
     const runId = await createRun({
       projectId,
+      moduleId,
       name,
       commandLabel: selected.label,
       command: selected.command,

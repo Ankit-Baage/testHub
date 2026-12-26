@@ -155,11 +155,11 @@ export async function recordCiWebhookEvent(
       moduleId = assignmentModuleId;
     }
     if (moduleId !== null) {
-      const module = await client.query(
+      const mod = await client.query(
         "SELECT id FROM modules WHERE id=$1 AND project_id=$2",
         [moduleId, payload.projectId],
       );
-      if (!module.rows[0]) throw new Error("Module does not belong to this project.");
+      if (!mod.rows[0]) throw new Error("Module does not belong to this project.");
     }
 
     const commandLabel = `${source}:${payload.externalId}`.slice(0, 120);

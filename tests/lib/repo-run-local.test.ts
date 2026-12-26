@@ -67,7 +67,12 @@ describe("local folder allowlist", () => {
     const outside = fs.mkdtempSync(path.join(os.tmpdir(), "testhub-outside-"));
     try {
       const link = path.join(tempRoot, "escape-link");
-      fs.symlinkSync(outside, link, "junction");
+      try {
+        fs.symlinkSync(outside, link, "junction");
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code === "EPERM") return;
+        throw err;
+      }
       expect(() => resolveAllowedLocalPath(link, [tempRoot])).toThrow(/outside/);
     } finally {
       fs.rmSync(outside, { recursive: true, force: true });

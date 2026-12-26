@@ -11,8 +11,50 @@ const valid = {
 
 describe("CI webhook payload validation", () => {
   it("accepts the allowlisted shape and defaults the run name", () => {
-    expect(parseCiWebhookPayload(valid)).toEqual({ ...valid, runName: "CI RUN_FAILED" });
+    expect(parseCiWebhookPayload(valid)).toEqual({
+      ...valid,
+      runName: "CI RUN_FAILED",
+      moduleId: null,
+      assignmentId: null,
+      actor: "",
+      branch: "",
+      commitSha: "",
+      pullRequestUrl: "",
+      reportUrl: "",
+      minimumGateStatus: "",
+      testSuiteStatus: "",
+      testsTotal: null,
+      testsPassed: null,
+      testsFailed: null,
+      testsSkipped: null,
+    });
     expect(parseCiWebhookPayload({ ...valid, runName: "Nightly smoke" }).runName).toBe("Nightly smoke");
+  });
+
+  it("accepts detailed CI test results and branch/assignment metadata", () => {
+    const detailed = {
+      ...valid,
+      event: "RUN_COMPLETED" as const,
+      moduleId: 4,
+      assignmentId: 9,
+      actor: "qa-tester",
+      branch: "qa/tests/auth",
+      commitSha: "0123456789abcdef0123456789abcdef01234567",
+      pullRequestUrl: "https://github.com/org/repo/pull/12",
+      reportUrl: "https://github.com/org/repo/actions/runs/999",
+      minimumGateStatus: "PASSED",
+      testSuiteStatus: "PASSED",
+      testsTotal: 10,
+      testsPassed: 9,
+      testsFailed: 0,
+      testsSkipped: 1,
+    };
+    const parsed = parseCiWebhookPayload(detailed);
+    expect(parsed.branch).toBe("qa/tests/auth");
+    expect(parsed.testsTotal).toBe(10);
+    expect(parsed.testsPassed).toBe(9);
+    expect(parsed.moduleId).toBe(4);
+    expect(parsed.assignmentId).toBe(9);
   });
 
   it("rejects unknown fields", () => {

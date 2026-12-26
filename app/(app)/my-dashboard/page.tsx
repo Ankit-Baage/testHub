@@ -17,8 +17,10 @@ import {
   UserRound,
 } from "lucide-react";
 import { Avatar } from "../../../components/ui/Avatar";
+import { RepoCloneButton } from "../../../components/ui/RepoCloneButton";
 import { StatCard } from "../../../components/ui/StatCard";
 import { StatusBadge, statusBarClass } from "../../../components/ui/StatusBadge";
+import { projectSourceHref } from "../../../lib/projects/source";
 import { requireTester } from "../../../lib/auth/session";
 import { getUserProfileById } from "../../../lib/auth/users";
 import { avatarUrlForUser } from "../../../lib/data/avatar-paths";
@@ -440,21 +442,36 @@ async function MyDashboardContent() {
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-line">
-                  {activeModuleAssignments.slice(0, 8).map((assignment) => (
-                    <tr key={assignment.id}>
-                      <td className="ui-td pl-6">
-                        <div className="font-semibold text-ink">{assignment.moduleName}</div>
-                        <div className="mt-0.5 font-mono text-[11px] text-muted">{assignment.moduleCode}</div>
-                      </td>
-                      <td className="ui-td">
-                        <Link href={`/projects/${assignment.projectId}`} className="ui-link">{assignment.projectName}</Link>
-                      </td>
-                      <td className="ui-td">
-                        <StatusBadge value={assignment.status} label={formatStatus(assignment.status)} />
-                      </td>
-                      <td className="ui-td pr-6 tabular-nums">{assignment.dueDate ?? "—"}</td>
-                    </tr>
-                  ))}
+                  {activeModuleAssignments.slice(0, 8).map((assignment) => {
+                    const sourceHref = projectSourceHref(assignment.projectSourceType, assignment.projectSourceLocation);
+                    const branchHint = `qa/tests/${assignment.moduleCode.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-")}`;
+                    return (
+                      <tr key={assignment.id}>
+                        <td className="ui-td pl-6">
+                          <div className="font-semibold text-ink">{assignment.moduleName}</div>
+                          <div className="mt-0.5 font-mono text-[11px] text-muted">{assignment.moduleCode} · {branchHint}</div>
+                        </td>
+                        <td className="ui-td">
+                          <Link href={`/projects/${assignment.projectId}`} className="ui-link">{assignment.projectName}</Link>
+                          {assignment.projectSourceType === "GIT" && assignment.projectSourceLocation && (
+                            <div className="mt-1.5">
+                              <RepoCloneButton
+                                projectId={assignment.projectId}
+                                repoUrl={assignment.projectSourceLocation}
+                                sourceHref={sourceHref}
+                                moduleCode={assignment.moduleCode}
+                                compact
+                              />
+                            </div>
+                          )}
+                        </td>
+                        <td className="ui-td">
+                          <StatusBadge value={assignment.status} label={formatStatus(assignment.status)} />
+                        </td>
+                        <td className="ui-td pr-6 tabular-nums">{assignment.dueDate ?? "—"}</td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
