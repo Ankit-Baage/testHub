@@ -9,6 +9,15 @@ export const assignmentStatuses = [
 
 export type AssignmentStatus = (typeof assignmentStatuses)[number];
 
+// Status options shown in the "Change status" modal: every status except the
+// one currently shown in the table, in workflow order.
+export function assignmentOtherStatuses(current: AssignmentStatus): AssignmentStatus[] {
+  return assignmentStatuses.filter((status) => status !== current);
+}
+
+// APPROVED marks an assignment as completed; the completion date is stored in due_date.
+export const assignmentCompletedStatus: AssignmentStatus = "APPROVED";
+
 export const projectStatuses = ["ACTIVE", "ARCHIVED"] as const;
 export type ProjectStatus = (typeof projectStatuses)[number];
 

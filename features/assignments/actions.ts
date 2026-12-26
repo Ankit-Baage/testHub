@@ -153,11 +153,11 @@ export async function updateProjectAssignmentStatusAction(
     const admin = await requireAdmin();
     const assignmentId = parsePositiveId(formData.get("assignmentId"), "assignmentId");
     const status = parseEnum(formData.get("status"), assignmentStatuses, "status");
-    const dueDate = parseDueDate(formData.get("dueDate"));
 
     const existing = await getProjectAssignmentById(assignmentId);
     if (!existing) return actionFailure("Assignment not found.");
-    const updated = await updateProjectAssignmentStatus({ assignmentId, status, dueDate });
+    if (existing.status === status) return actionFailure("Select a different status.");
+    const updated = await updateProjectAssignmentStatus({ assignmentId, status });
     if (!updated) return actionFailure("Assignment not found.");
 
     await recordActivity(pool, {
@@ -183,11 +183,11 @@ export async function updateModuleAssignmentStatusAction(
     const admin = await requireAdmin();
     const assignmentId = parsePositiveId(formData.get("assignmentId"), "assignmentId");
     const status = parseEnum(formData.get("status"), assignmentStatuses, "status");
-    const dueDate = parseDueDate(formData.get("dueDate"));
 
     const existing = await getModuleAssignmentById(assignmentId);
     if (!existing) return actionFailure("Assignment not found.");
-    const updated = await updateModuleAssignmentStatus({ assignmentId, status, dueDate });
+    if (existing.status === status) return actionFailure("Select a different status.");
+    const updated = await updateModuleAssignmentStatus({ assignmentId, status });
     if (!updated) return actionFailure("Assignment not found.");
 
     await recordActivity(pool, {

@@ -1,7 +1,7 @@
 import "server-only";
 
 import { pool } from "../db";
-import type { AssignmentStatus } from "./types";
+import { assignmentCompletedStatus, type AssignmentStatus } from "./types";
 
 export type ProjectAssignmentRow = {
   id: number;
@@ -241,11 +241,11 @@ export async function updateProjectAssignmentStatus(input: {
   const result = await pool.query(
     `UPDATE project_assignments
         SET status = $2,
-            due_date = COALESCE($3::date, due_date),
+            due_date = CASE WHEN $2 = $4 THEN CURRENT_DATE ELSE COALESCE($3::date, due_date) END,
             updated_at = now()
       WHERE id = $1 AND is_active = TRUE
       RETURNING id, project_id, assignee_id`,
-    [input.assignmentId, input.status, input.dueDate ?? null],
+    [input.assignmentId, input.status, input.dueDate ?? null, assignmentCompletedStatus],
   );
   return result.rows[0]
     ? {
@@ -264,11 +264,11 @@ export async function updateModuleAssignmentStatus(input: {
   const result = await pool.query(
     `UPDATE test_assignments
         SET status = $2,
-            due_date = COALESCE($3::date, due_date),
+            due_date = CASE WHEN $2 = $4 THEN CURRENT_DATE ELSE COALESCE($3::date, due_date) END,
             updated_at = now()
       WHERE id = $1 AND is_active = TRUE
       RETURNING id, project_id, module_id, assignee_id`,
-    [input.assignmentId, input.status, input.dueDate ?? null],
+    [input.assignmentId, input.status, input.dueDate ?? null, assignmentCompletedStatus],
   );
   return result.rows[0]
     ? {

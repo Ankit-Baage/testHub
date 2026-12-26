@@ -18,9 +18,9 @@ import { listRunReportFiles } from "../../../../lib/data/run-reports";
 import { getAllowedRunCommands } from "../../../../lib/queue/runs";
 import { assignmentStatuses, formatStatus } from "../../../../lib/data/types";
 import { ActionForm } from "../../../../components/ui/ActionForm";
+import { AssignmentStatusModal } from "../../../../components/ui/AssignmentStatusModal";
 import { SelectField } from "../../../../components/ui/SelectField";
 import { TextAreaField } from "../../../../components/ui/TextAreaField";
-import { TextField } from "../../../../components/ui/TextField";
 import { projectSourceHref } from "../../../../lib/projects/source";
 import { formatDurationMs } from "../../../../lib/repo-runs/plan";
 import { startRepoRunAction } from "../../../../features/repo-runs/actions";
@@ -86,6 +86,8 @@ async function ProjectDetailContent({ params }: Props) {
     })),
   );
   const sourceHref = projectSourceHref(project.sourceType, project.sourceLocation);
+  const activeProjectAssignments = projectAssignments.filter((a) => a.isActive);
+  const activeModuleAssignments = moduleAssignments.filter((a) => a.isActive);
 
   return (
     <main className="space-y-6">
@@ -276,34 +278,31 @@ async function ProjectDetailContent({ params }: Props) {
               </div>
             </ActionForm>
 
-            {projectAssignments.length === 0 ? (
+            {activeProjectAssignments.length === 0 ? (
               <p className="mt-4 text-sm text-muted">No project assignments.</p>
             ) : (
               <div className="mt-4 overflow-x-auto">
                 <table className="ui-table">
                   <thead className="text-muted">
-                    <tr><th className="py-2 pr-3">Tester</th><th className="py-2 pr-3">Status</th><th className="py-2 pr-3">Due</th><th className="py-2 pr-3">Active</th><th className="py-2">Actions</th></tr>
+                    <tr><th className="py-2 pr-3">Tester</th><th className="py-2 pr-3">Status</th><th className="py-2 pr-3">Due</th><th className="py-2">Actions</th></tr>
                   </thead>
                   <tbody>
-                    {projectAssignments.map((a) => (
+                    {activeProjectAssignments.map((a) => (
                       <tr key={a.id} className="border-t align-top">
                         <td className="py-2 pr-3"><div>{a.assigneeName}</div><div className="text-xs text-muted">{a.assigneeEmail}</div></td>
                         <td className="py-2 pr-3"><StatusBadge value={a.status} label={formatStatus(a.status)} /></td>
                         <td className="py-2 pr-3">{a.dueDate ?? "—"}</td>
-                        <td className="py-2 pr-3">{a.isActive ? "Yes" : "No"}</td>
                         <td className="py-2">
-                          {a.isActive && (
-                            <div className="flex flex-wrap gap-2">
-                              <ActionForm action={updateProjectAssignmentStatusAction} submitLabel="Set status" className="flex flex-wrap items-end gap-2">
-                                <input type="hidden" name="assignmentId" value={a.id} />
-                                <div className="min-w-[170px]"><SelectField name="status" label="Status" defaultValue={a.status} options={assignmentStatuses.map((s) => ({ value: s, label: formatStatus(s) }))} /></div>
-                                <TextField id={`project-assign-due-${a.id}`} name="dueDate" type="date" label="Due date" defaultValue={a.dueDate ?? ""} containerClassName="min-w-[160px]" />
-                              </ActionForm>
-                              <ActionForm action={removeProjectAssignmentAction} submitLabel="Remove" variant="danger" className="flex items-end">
-                                <input type="hidden" name="assignmentId" value={a.id} />
-                              </ActionForm>
-                            </div>
-                          )}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <AssignmentStatusModal
+                              action={updateProjectAssignmentStatusAction}
+                              assignmentId={a.id}
+                              currentStatus={a.status}
+                            />
+                            <ActionForm action={removeProjectAssignmentAction} submitLabel="Remove" variant="danger" className="flex items-end" size="sm">
+                              <input type="hidden" name="assignmentId" value={a.id} />
+                            </ActionForm>
+                          </div>
                         </td>
                       </tr>
                     ))}
@@ -333,7 +332,7 @@ async function ProjectDetailContent({ params }: Props) {
               </div>
             </ActionForm>
 
-            {moduleAssignments.length === 0 ? (
+            {activeModuleAssignments.length === 0 ? (
               <p className="mt-4 text-sm text-muted">No module assignments.</p>
             ) : (
               <div className="mt-4 overflow-x-auto">
@@ -342,25 +341,23 @@ async function ProjectDetailContent({ params }: Props) {
                     <tr><th className="py-2 pr-3">Module</th><th className="py-2 pr-3">Tester</th><th className="py-2 pr-3">Status</th><th className="py-2 pr-3">Due</th><th className="py-2">Actions</th></tr>
                   </thead>
                   <tbody>
-                    {moduleAssignments.map((a) => (
+                    {activeModuleAssignments.map((a) => (
                       <tr key={a.id} className="border-t align-top">
                         <td className="py-2 pr-3">{a.moduleName}<div className="text-xs text-muted">{a.moduleCode}</div></td>
                         <td className="py-2 pr-3"><div>{a.assigneeName}</div><div className="text-xs text-muted">{a.assigneeEmail}</div></td>
                         <td className="py-2 pr-3"><StatusBadge value={a.status} label={formatStatus(a.status)} /></td>
                         <td className="py-2 pr-3">{a.dueDate ?? "—"}</td>
                         <td className="py-2">
-                          {a.isActive && (
-                            <div className="flex flex-wrap gap-2">
-                              <ActionForm action={updateModuleAssignmentStatusAction} submitLabel="Set status" className="flex flex-wrap items-end gap-2">
-                                <input type="hidden" name="assignmentId" value={a.id} />
-                                <div className="min-w-[170px]"><SelectField name="status" label="Status" defaultValue={a.status} options={assignmentStatuses.map((s) => ({ value: s, label: formatStatus(s) }))} /></div>
-                                <TextField id={`module-assign-due-${a.id}`} name="dueDate" type="date" label="Due date" defaultValue={a.dueDate ?? ""} containerClassName="min-w-[160px]" />
-                              </ActionForm>
-                              <ActionForm action={removeModuleAssignmentAction} submitLabel="Remove" variant="danger" className="flex items-end">
-                                <input type="hidden" name="assignmentId" value={a.id} />
-                              </ActionForm>
-                            </div>
-                          )}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <AssignmentStatusModal
+                              action={updateModuleAssignmentStatusAction}
+                              assignmentId={a.id}
+                              currentStatus={a.status}
+                            />
+                            <ActionForm action={removeModuleAssignmentAction} submitLabel="Remove" variant="danger" className="flex items-end" size="sm">
+                              <input type="hidden" name="assignmentId" value={a.id} />
+                            </ActionForm>
+                          </div>
                         </td>
                       </tr>
                     ))}
