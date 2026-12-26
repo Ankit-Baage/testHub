@@ -18,6 +18,13 @@ import { pool } from "../../lib/db";
 import { actionFailure, actionSuccess, type ActionState } from "../../lib/action-state";
 import { parseEmail, ValidationError } from "../../lib/validation";
 
+export type LoginActionState = {
+  ok: boolean;
+  errorCode?: "INVALID_CREDENTIALS" | "RATE_LIMITED" | "NETWORK" | "VALIDATION";
+  message: string;
+  email: string;
+};
+
 /** Sign in with the user's password (or role credential fallback) and route by role. */
 export async function login(formData: FormData) {
   const email = String(formData.get("email") ?? "");
@@ -32,6 +39,86 @@ export async function login(formData: FormData) {
   } catch (error) {
     if (error instanceof AuthError) redirect("/login?error=1");
     throw error;
+  }
+}
+
+export async function loginWithStateAction(
+  _prev: LoginActionState,
+  formData: FormData,
+): Promise<LoginActionState> {
+  const email = String(formData.get("email") ?? "").trim();
+  const password = String(formData.get("password") ?? "");
+
+  if (!email) {
+    return { ok: false, errorCode: "VALIDATION", message: "Enter your email address", email };
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return { ok: false, errorCode: "VALIDATION", message: "Enter a valid email, like name@example.com", email };
+  }
+  if (!password) {
+    return { ok: false, errorCode: "VALIDATION", message: "Enter your password", email };
+  }
+
+  const hdrs = await headers();
+  const forwarded = hdrs.get("x-forwarded-for")?.split(",")[0]?.trim();
+  const ip = forwarded || hdrs.get("x-real-ip") || "local";
+  const rateKey = `login:${ip}:${email.toLowerCase()}`;
+
+  if (isBlocked(rateKey)) {
+    return {
+      ok: false,
+      errorCode: "RATE_LIMITED",
+      message: "Too many attempts. Try again in 5 minutes.",
+      email,
+    };
+  }
+
+  let destination: string = authPaths.testerHome;
+  try {
+    const user = await findActiveUserByEmail(email);
+    destination = user && isAdmin(user.role) ? authPaths.home : authPaths.testerHome;
+  } catch {
+    return {
+      ok: false,
+      errorCode: "NETWORK",
+      message: "Couldn't connect. Check your internet and try again.",
+      email,
+    };
+  }
+
+  try {
+    await signIn("credentials", { email, password, redirectTo: destination });
+    clearFailures(rateKey);
+    return { ok: true, message: "Signed in", email };
+  } catch (error) {
+    if (error instanceof AuthError) {
+      recordFailure(rateKey);
+      if (isBlocked(rateKey)) {
+        return {
+          ok: false,
+          errorCode: "RATE_LIMITED",
+          message: "Too many attempts. Try again in 5 minutes.",
+          email,
+        };
+      }
+      return {
+        ok: false,
+        errorCode: "INVALID_CREDENTIALS",
+        message: "Incorrect email or password",
+        email,
+      };
+    }
+    const digest = (error as { digest?: string } | null)?.digest;
+    if (typeof digest === "string" && digest.startsWith("NEXT_REDIRECT")) {
+      clearFailures(rateKey);
+      throw error;
+    }
+    return {
+      ok: false,
+      errorCode: "NETWORK",
+      message: "Couldn't connect. Check your internet and try again.",
+      email,
+    };
   }
 }
 

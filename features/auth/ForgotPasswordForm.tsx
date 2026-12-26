@@ -25,28 +25,30 @@ export function ForgotPasswordForm() {
       </div>
 
       <form action={formAction} className="ui-card space-y-5 p-7 sm:p-8">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight text-ink">Forgot your password?</h2>
-          <p className="mt-1 text-sm text-muted">
-            Enter your account email and we&apos;ll generate a single-use reset link valid for 1 hour.
-          </p>
-        </div>
-
-        <div className="space-y-1.5">
-          <label htmlFor="reset-email" className="ui-label">Email address</label>
-          <div className="relative">
-            <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-            <input
-              id="reset-email"
-              name="email"
-              type="email"
-              required
-              autoComplete="email"
-              placeholder="you@company.com"
-              className="ui-input pl-10"
-            />
+        <fieldset disabled={pending} className="contents">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight text-ink">Forgot your password?</h2>
+            <p className="mt-1 text-sm text-muted">
+              Enter your account email and we&apos;ll generate a single-use reset link valid for 1 hour.
+            </p>
           </div>
-        </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="reset-email" className="ui-label">Email address</label>
+            <div className="relative">
+              <Mail className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+              <input
+                id="reset-email"
+                name="email"
+                type="email"
+                required
+                autoComplete="email"
+                placeholder="you@company.com"
+                className="ui-input pl-10"
+              />
+            </div>
+          </div>
+        </fieldset>
 
         {state.message && (
           <div

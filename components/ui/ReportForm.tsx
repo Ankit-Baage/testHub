@@ -17,7 +17,9 @@ export function ReportForm({ action, children, className, submitLabel = "Submit 
   const [state, formAction, pending] = useActionState(action, idleActionState);
   return (
     <form action={formAction} className={className}>
-      {children}
+      <fieldset disabled={pending} className="contents">
+        {children}
+      </fieldset>
       {state.message && (
         <StatusAlert tone={state.ok ? "success" : "error"} className="mt-3">
           {state.message}
@@ -26,11 +28,11 @@ export function ReportForm({ action, children, className, submitLabel = "Submit 
       <div className="flex flex-wrap gap-3">
         <button type="submit" name="intent" value="draft" disabled={pending} className="ui-btn-secondary">
           {pending ? <Spinner size="xs" label="Saving" /> : <FileText className="h-4 w-4" aria-hidden="true" />}
-          Save draft
+          {pending ? "Saving..." : "Save draft"}
         </button>
         <button type="submit" name="intent" value="submit" disabled={pending} className="ui-btn">
-          {pending && <Spinner size="xs" label="Saving" />}
-          {pending ? "Saving..." : submitLabel}
+          {pending && <Spinner size="xs" label="Submitting" />}
+          {pending ? "Submitting..." : submitLabel}
           {!pending && <ArrowRight className="h-4 w-4" aria-hidden="true" />}
         </button>
       </div>

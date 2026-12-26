@@ -54,17 +54,21 @@ export function ActionForm({
 
   return (
     <form action={formAction} className={className}>
-      {children}
+      <fieldset disabled={pending} className="contents">
+        {children}
+      </fieldset>
       {visible && state.message && (
         <StatusAlert tone={state.ok ? "success" : "error"} className="mt-3">
           {state.message}
         </StatusAlert>
       )}
       {!hideSubmitButton && (
-        <button type="submit" disabled={pending} className={buttonClass(variant, size)}>
-          {pending && <Spinner size="xs" label="Saving" />}
-          {pending ? pendingLabel : submitLabel}
-        </button>
+        <div className={size === "sm" ? "" : "pt-1"}>
+          <button type="submit" disabled={pending} className={buttonClass(variant, size)}>
+            {pending && <Spinner size="xs" label="Saving" />}
+            {pending ? pendingLabel : submitLabel}
+          </button>
+        </div>
       )}
     </form>
   );

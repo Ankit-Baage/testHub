@@ -193,6 +193,7 @@ export function RepoRunForm({ localRootsEnabled = false }: { localRootsEnabled?:
                 label="Repository URL (HTTPS or SSH)"
                 placeholder="https://github.com/owner/repo.git or git@github.com:owner/repo.git"
                 value={repoUrl}
+                disabled={isPending || pending}
                 onChange={(e) => {
                   setRepoUrl(e.target.value);
                   setBranches([]);
@@ -236,23 +237,25 @@ export function RepoRunForm({ localRootsEnabled = false }: { localRootsEnabled?:
 
           {branches.length > 0 && (
             <form action={formAction} className="space-y-4">
-              <input type="hidden" name="sourceType" value="GIT" />
-              <input type="hidden" name="repoUrl" value={repoUrl.trim()} />
-              <input type="hidden" name="defaultBranch" value={defaultBranch} />
-              <SelectField
-                name="branch"
-                label="Branch"
-                value={selectedBranch}
-                onValueChange={setSelectedBranch}
-                options={branches.map((b) => ({
-                  value: b.name,
-                  label: b.name + (b.isDefault ? " (default)" : "") + (b.protected ? " (protected)" : "") + (!b.selectable ? " ? admin only" : ""),
-                  disabled: !b.selectable,
-                }))}
-                hint={role === "admin"
-                  ? "Admin can run any branch, including main/master."
-                  : "Testers can run non-protected branches. Main/master are admin-only."}
-              />
+              <fieldset disabled={pending} className="contents">
+                <input type="hidden" name="sourceType" value="GIT" />
+                <input type="hidden" name="repoUrl" value={repoUrl.trim()} />
+                <input type="hidden" name="defaultBranch" value={defaultBranch} />
+                <SelectField
+                  name="branch"
+                  label="Branch"
+                  value={selectedBranch}
+                  onValueChange={setSelectedBranch}
+                  options={branches.map((b) => ({
+                    value: b.name,
+                    label: b.name + (b.isDefault ? " (default)" : "") + (b.protected ? " (protected)" : "") + (!b.selectable ? " ? admin only" : ""),
+                    disabled: !b.selectable,
+                  }))}
+                  hint={role === "admin"
+                    ? "Admin can run any branch, including main/master."
+                    : "Testers can run non-protected branches. Main/master are admin-only."}
+                />
+              </fieldset>
 
               <PipelineCards
                 items={[
@@ -276,6 +279,7 @@ export function RepoRunForm({ localRootsEnabled = false }: { localRootsEnabled?:
                 label="Local project path"
                 placeholder="E:\\office__project\\admin-frontend or admin-frontend"
                 value={localPathInput}
+                disabled={isPending || pending}
                 onChange={(e) => {
                   setLocalPathInput(e.target.value);
                   setResolvedLocal(null);

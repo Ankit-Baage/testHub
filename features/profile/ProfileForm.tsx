@@ -123,7 +123,8 @@ export function ProfileForm({
       </div>
 
       <div className="space-y-6 p-6">
-        <input type="hidden" name="removeAvatar" value={removeAvatar ? "true" : "false"} />
+        <fieldset disabled={pending} className="contents">
+          <input type="hidden" name="removeAvatar" value={removeAvatar ? "true" : "false"} />
 
         {/* Avatar upload section */}
         <div
@@ -287,6 +288,7 @@ export function ProfileForm({
             />
           </div>
         </div>
+        </fieldset>
 
         {state.message && (
           <div

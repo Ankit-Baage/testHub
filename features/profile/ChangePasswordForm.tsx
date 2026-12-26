@@ -32,59 +32,61 @@ export function ChangePasswordForm({ hasPersonalPassword }: { hasPersonalPasswor
       </div>
 
       <div className="space-y-4 p-6">
-        <div className="space-y-1.5">
-          <label htmlFor="current-password" className="ui-label">Current password</label>
-          <div className="relative">
-            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-            <input
-              id="current-password"
-              name="currentPassword"
-              type="password"
-              required
-              autoComplete="current-password"
-              placeholder="Enter current password"
-              className="ui-input pl-10"
-            />
-          </div>
-        </div>
-
-        <div className="grid gap-4 sm:grid-cols-2">
+        <fieldset disabled={pending} className="contents">
           <div className="space-y-1.5">
-            <label htmlFor="new-password-profile" className="ui-label">New password</label>
+            <label htmlFor="current-password" className="ui-label">Current password</label>
             <div className="relative">
               <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
               <input
-                id="new-password-profile"
-                name="newPassword"
+                id="current-password"
+                name="currentPassword"
                 type="password"
                 required
-                minLength={8}
-                maxLength={128}
-                autoComplete="new-password"
-                placeholder="At least 8 characters"
+                autoComplete="current-password"
+                placeholder="Enter current password"
                 className="ui-input pl-10"
               />
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label htmlFor="confirm-password-profile" className="ui-label">Confirm new password</label>
-            <div className="relative">
-              <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-              <input
-                id="confirm-password-profile"
-                name="confirmPassword"
-                type="password"
-                required
-                minLength={8}
-                maxLength={128}
-                autoComplete="new-password"
-                placeholder="Repeat new password"
-                className="ui-input pl-10"
-              />
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label htmlFor="new-password-profile" className="ui-label">New password</label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+                <input
+                  id="new-password-profile"
+                  name="newPassword"
+                  type="password"
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  placeholder="At least 8 characters"
+                  className="ui-input pl-10"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <label htmlFor="confirm-password-profile" className="ui-label">Confirm new password</label>
+              <div className="relative">
+                <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+                <input
+                  id="confirm-password-profile"
+                  name="confirmPassword"
+                  type="password"
+                  required
+                  minLength={8}
+                  maxLength={128}
+                  autoComplete="new-password"
+                  placeholder="Repeat new password"
+                  className="ui-input pl-10"
+                />
+              </div>
             </div>
           </div>
-        </div>
+        </fieldset>
 
         {state.message && (
           <div

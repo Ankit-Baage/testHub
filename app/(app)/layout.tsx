@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { LogOut, Settings2 } from "lucide-react";
+import { Settings2 } from "lucide-react";
 import { AppShell } from "../../components/shell/AppShell";
 import { SidebarNavGroups } from "../../components/shell/SidebarNavGroups";
 import { Avatar } from "../../components/ui/Avatar";
+import { SignOutButton } from "../../components/ui/SignOutButton";
 import { isAdmin } from "../../config/auth";
 import { roleBadgeLabel, roleLabel } from "../../lib/auth/role-labels";
 import { requireUser } from "../../lib/auth/session";
@@ -46,13 +47,7 @@ async function SidebarFooterSlot() {
       <div className="mt-2 flex items-center justify-between gap-2 border-t border-line pt-2 px-1">
         <span className="ui-badge ui-badge-brand">{roleBadgeLabel(sessionUser.role)}</span>
         <form action={signOutAction}>
-          <button
-            type="submit"
-            className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-muted transition hover:bg-danger-soft hover:text-danger"
-          >
-            <LogOut className="h-3.5 w-3.5" aria-hidden="true" />
-            Sign out
-          </button>
+          <SignOutButton />
         </form>
       </div>
     </div>

@@ -31,52 +31,54 @@ export function ResetPasswordForm({
       </div>
 
       <form action={formAction} className="ui-card space-y-5 p-7 sm:p-8">
-        <div>
-          <h2 className="text-lg font-semibold tracking-tight text-ink">Choose a new password</h2>
-          <p className="mt-1 text-sm text-muted">
-            {emailHint
-              ? `Updating credentials for ${emailHint}.`
-              : "Create a strong password with at least 8 characters."}
-          </p>
-        </div>
-
-        <input type="hidden" name="token" value={token} />
-
-        <div className="space-y-1.5">
-          <label htmlFor="new-password" className="ui-label">New password</label>
-          <div className="relative">
-            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-            <input
-              id="new-password"
-              name="password"
-              type="password"
-              required
-              minLength={8}
-              maxLength={128}
-              autoComplete="new-password"
-              placeholder="At least 8 characters"
-              className="ui-input pl-10"
-            />
+        <fieldset disabled={pending} className="contents">
+          <div>
+            <h2 className="text-lg font-semibold tracking-tight text-ink">Choose a new password</h2>
+            <p className="mt-1 text-sm text-muted">
+              {emailHint
+                ? `Updating credentials for ${emailHint}.`
+                : "Create a strong password with at least 8 characters."}
+            </p>
           </div>
-        </div>
 
-        <div className="space-y-1.5">
-          <label htmlFor="confirm-password" className="ui-label">Confirm new password</label>
-          <div className="relative">
-            <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
-            <input
-              id="confirm-password"
-              name="confirmPassword"
-              type="password"
-              required
-              minLength={8}
-              maxLength={128}
-              autoComplete="new-password"
-              placeholder="Repeat your new password"
-              className="ui-input pl-10"
-            />
+          <input type="hidden" name="token" value={token} />
+
+          <div className="space-y-1.5">
+            <label htmlFor="new-password" className="ui-label">New password</label>
+            <div className="relative">
+              <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+              <input
+                id="new-password"
+                name="password"
+                type="password"
+                required
+                minLength={8}
+                maxLength={128}
+                autoComplete="new-password"
+                placeholder="At least 8 characters"
+                className="ui-input pl-10"
+              />
+            </div>
           </div>
-        </div>
+
+          <div className="space-y-1.5">
+            <label htmlFor="confirm-password" className="ui-label">Confirm new password</label>
+            <div className="relative">
+              <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" aria-hidden="true" />
+              <input
+                id="confirm-password"
+                name="confirmPassword"
+                type="password"
+                required
+                minLength={8}
+                maxLength={128}
+                autoComplete="new-password"
+                placeholder="Repeat your new password"
+                className="ui-input pl-10"
+              />
+            </div>
+          </div>
+        </fieldset>
 
         {state.message && (
           <div
