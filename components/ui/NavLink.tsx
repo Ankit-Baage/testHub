@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   BarChart3,
+  BookOpen,
   CalendarClock,
   FileArchive,
   FileText,
@@ -36,7 +37,8 @@ export type NavIcon =
   | "trends"
   | "quality"
   | "team"
-  | "profile";
+  | "profile"
+  | "guide";
 
 const icons: Record<NavIcon, LucideIcon> = {
   dashboard: LayoutDashboard,
@@ -54,6 +56,7 @@ const icons: Record<NavIcon, LucideIcon> = {
   quality: ShieldCheck,
   team: Users,
   profile: UserRound,
+  guide: BookOpen,
 };
 
 type Props = {

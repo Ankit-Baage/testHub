@@ -24,6 +24,7 @@ const ROUTE_TITLES: [string, string][] = [
   ["/quality", "Quality Signals"],
   ["/team", "Team Members"],
   ["/profile", "My Profile"],
+  ["/guide", "How to Use Guide"],
 ];
 
 function resolvePageLabel(pathname: string): string {

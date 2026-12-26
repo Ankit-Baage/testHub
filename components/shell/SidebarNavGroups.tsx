@@ -35,8 +35,11 @@ export function SidebarNavGroups({ isAdmin }: { isAdmin: boolean }) {
         ]
       : []),
     {
-      heading: "Account",
-      items: [{ href: "/profile", label: "My Profile", icon: "profile" }],
+      heading: "Account & Help",
+      items: [
+        { href: "/profile", label: "My Profile", icon: "profile" },
+        { href: "/guide", label: "How to Use", icon: "guide" },
+      ],
     },
   ];
 
