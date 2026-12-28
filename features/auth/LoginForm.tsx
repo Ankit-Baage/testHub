@@ -3,36 +3,34 @@
 import Link from "next/link";
 import Image from "next/image";
 import { useActionState, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
-import { Eye, EyeOff, Loader2, Lock, Mail } from "lucide-react";
+import { Code2, Database, Eye, EyeOff, Loader2, Lock, Mail, Palette, ShieldCheck } from "lucide-react";
 import { DevCrewWordmark } from "../../components/brand/DevCrewWordmark";
 import { loginWithStateAction, type LoginActionState } from "./actions";
+import { TeamIllustration } from "./TeamIllustration";
 
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const initial: LoginActionState = { ok: false, message: "", email: "" };
 const field =
-  "min-h-12 w-full rounded-lg border border-slate-500 bg-white pl-10 pr-12 text-base text-[#12354e] focus:border-[#006eb8] focus:outline-none focus:ring-2 focus:ring-[#006eb8]/30 aria-[invalid=true]:border-red-700 disabled:bg-slate-100";
-const icon = "pointer-events-none absolute left-3 top-4 h-4 w-4 text-slate-500";
+  "min-h-12 w-full rounded-xl border border-slate-300 bg-white pl-10 pr-12 text-base text-[#12354e] shadow-sm transition placeholder:text-slate-400 hover:border-slate-400 focus:border-[#4F46E5] focus:outline-none focus:ring-4 focus:ring-[#4F46E5]/15 aria-[invalid=true]:border-red-700 disabled:bg-slate-100";
+const icon = "pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500";
 
-const LANES = [
-  { name: "To do", cards: ["w-10/12", "w-7/12"] },
-  { name: "In progress", cards: ["w-9/12"] },
-  { name: "Done", cards: ["w-8/12", "w-11/12", "w-6/12"] },
+const WORKSTREAMS = [
+  { label: "Frontend", Icon: Code2 },
+  { label: "Backend", Icon: Database },
+  { label: "Design", Icon: Palette },
+  { label: "QA", Icon: ShieldCheck },
 ];
 
-function Board() {
+function Workstreams() {
   return (
-    <div aria-hidden="true" className="mt-6 grid grid-cols-3 gap-2 lg:mt-10 lg:gap-3">
-      {LANES.map((lane, i) => (
-        <div key={lane.name} className="rounded-lg bg-white/10 p-2 lg:p-3">
-          <p className="mb-2 text-xs font-semibold text-white">{lane.name}</p>
-          {lane.cards.map((w, j) => (
-            <div key={w} className={`mb-2 rounded-md bg-white p-2 ${j > 0 ? "hidden md:block" : ""}`}>
-              <div className={`h-1.5 rounded ${w} ${i === 1 ? "bg-[#f99d1b]" : "bg-[#a5c8d1]"}`} />
-            </div>
-          ))}
-        </div>
+    <ul aria-label="Teams supported" className="mt-5 grid grid-cols-2 gap-2 sm:grid-cols-4 lg:mt-6 lg:max-w-sm lg:grid-cols-2">
+      {WORKSTREAMS.map(({ label, Icon }) => (
+        <li key={label} className="flex min-h-10 items-center gap-2 rounded-xl border border-white/10 bg-white/[0.06] px-3 text-xs font-semibold text-white/90 shadow-sm backdrop-blur-sm">
+          <Icon className="h-4 w-4 shrink-0 text-[#a5c8d1]" aria-hidden="true" />
+          {label}
+        </li>
       ))}
-    </div>
+    </ul>
   );
 }
 
@@ -62,8 +60,11 @@ export function LoginForm() {
   }
 
   return (
-    <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-xl md:max-w-xl lg:grid lg:max-w-5xl lg:grid-cols-2">
-      <header className="bg-[#12354e] p-6 md:p-8 lg:flex lg:flex-col lg:justify-center lg:p-12">
+    <div className="w-full max-w-md overflow-hidden rounded-2xl bg-white shadow-xl ring-1 ring-slate-900/5 md:max-w-xl lg:grid lg:max-w-5xl lg:grid-cols-2">
+      <header className="relative isolate overflow-hidden bg-gradient-to-br from-[#102d43] via-[#12354e] to-[#25245f] p-6 md:p-8 lg:flex lg:min-h-[640px] lg:flex-col lg:justify-between lg:p-12">
+        <div aria-hidden="true" className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full border border-white/10" />
+        <div aria-hidden="true" className="pointer-events-none absolute right-5 top-8 h-28 w-28 rounded-full bg-[#4F46E5]/20 blur-3xl" />
+        <div className="relative z-10 flex flex-col lg:min-h-[544px] lg:justify-between">
         <div className="flex items-center gap-3">
           <Image
             src="/logo__login.png"
@@ -75,13 +76,37 @@ export function LoginForm() {
           />
           <DevCrewWordmark className="text-xl text-white lg:text-2xl" />
         </div>
-        <Board />
+        <div className="mt-7 lg:mt-0">
+          <div className="lg:hidden">
+            <h1 className="text-2xl font-bold tracking-tight text-white">Welcome back</h1>
+            <p className="mt-1 text-sm text-white/75">Sign in to your DevCrew workspace.</p>
+            <Workstreams />
+          </div>
+          <div className="hidden lg:block">
+            <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#a5c8d1]">
+              One team. Every role.
+            </p>
+            <h2 className="mt-4 max-w-md text-4xl font-bold leading-tight tracking-tight text-white">
+              Make great work happen, together.
+            </h2>
+            <p className="mt-4 max-w-md text-base leading-7 text-white/75">
+              Keep every handoff visible, from the first design to the final release.
+            </p>
+            <blockquote className="mt-6 border-l-2 border-[#f99d1b] pl-4 text-sm font-medium leading-6 text-white/90">
+              "Great teams make the next step clear and move forward together."
+            </blockquote>
+            <Workstreams />
+          </div>
+          <TeamIllustration className="mt-5 h-[112px] w-full sm:h-[132px] lg:mt-6 lg:h-[178px]" />
+        </div>
+        </div>
       </header>
 
-      <form action={formAction} onSubmit={handleSubmit} noValidate className="space-y-5 p-6 text-[#12354e] md:p-10 lg:p-12">
-        <div>
-          <h1 className="text-2xl font-bold">Sign in</h1>
-          <p className="mt-1 text-sm text-slate-600">Pick up your team’s work where you left it.</p>
+      <form action={formAction} onSubmit={handleSubmit} noValidate aria-busy={pending}
+        className="space-y-5 p-6 text-[#12354e] md:p-10 lg:flex lg:flex-col lg:justify-center lg:p-12">
+        <div className="hidden lg:block">
+          <h1 className="text-3xl font-bold tracking-tight">Welcome back</h1>
+          <p className="mt-1 text-sm text-slate-600">Your team and your work are right where you left them.</p>
         </div>
 
         {state.errorCode && state.message && !pending && (
@@ -107,7 +132,7 @@ export function LoginForm() {
               value={password} onChange={(e) => setPassword(e.target.value)} onKeyDown={checkCaps} onKeyUp={checkCaps}
               readOnly={pending} aria-invalid={!!errors.password} aria-describedby="password-error" className={field} />
             <button type="button" onClick={() => setShow(!show)} aria-label={show ? "Hide password" : "Show password"}
-              disabled={pending} className="absolute right-0 top-0 grid h-12 w-12 place-items-center disabled:cursor-not-allowed disabled:opacity-50">
+              disabled={pending} className="absolute right-0 top-0 grid h-12 w-12 place-items-center rounded-xl text-slate-600 transition hover:text-[#4F46E5] focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#4F46E5]/20 disabled:cursor-not-allowed disabled:opacity-50">
               {show ? <EyeOff className="h-4 w-4" aria-hidden="true" /> : <Eye className="h-4 w-4" aria-hidden="true" />}
             </button>
           </div>
@@ -118,20 +143,20 @@ export function LoginForm() {
         <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
           <label className="flex min-h-11 items-center gap-2">
             <input type="checkbox" name="remember" checked={remember} onChange={(e) => setRemember(e.target.checked)}
-              disabled={pending} className="h-4 w-4 accent-[#006eb8] disabled:cursor-not-allowed" />
+              disabled={pending} className="h-4 w-4 accent-[#4F46E5] disabled:cursor-not-allowed" />
             Remember me
           </label>
           <Link href="/forgot-password" aria-disabled={pending} tabIndex={pending ? -1 : undefined}
             onClick={(event) => { if (pending) event.preventDefault(); }}
-            className="flex min-h-11 items-center font-semibold text-[#006eb8] hover:underline aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:no-underline">
+            className="flex min-h-11 items-center font-semibold text-[#4F46E5] hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#4F46E5] focus-visible:ring-offset-2 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-disabled:no-underline">
             Forgot password?
           </Link>
         </div>
 
         <button type="submit" disabled={pending}
-          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg bg-[#006eb8] font-semibold text-white hover:bg-[#005b99] disabled:opacity-60">
+          className="flex min-h-12 w-full items-center justify-center gap-2 rounded-xl bg-gradient-to-r from-[#4F46E5] to-[#4338CA] font-semibold text-white shadow-md shadow-[#4F46E5]/20 transition hover:-translate-y-0.5 hover:shadow-lg hover:shadow-[#4F46E5]/25 active:translate-y-0 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#4F46E5]/25 focus-visible:ring-offset-2 disabled:translate-y-0 disabled:cursor-wait disabled:opacity-65">
           {pending && <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />}
-          {pending ? "Signing in…" : state.ok ? "Signed in" : "Sign in"}
+          {pending ? "Signing in..." : state.ok ? "Signed in" : "Sign in"}
         </button>
       </form>
     </div>
