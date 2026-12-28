@@ -16,9 +16,12 @@ export function parseProjectSource(
   rawType: string | null | undefined,
   rawLocation: string | null | undefined,
 ): ProjectSource {
-  const type = String(rawType ?? "").trim().toUpperCase();
+  let type = String(rawType ?? "").trim().toUpperCase();
   const location = String(rawLocation ?? "").trim();
   if (!type && !location) return { sourceType: null, sourceLocation: null };
+  if (!type && location) {
+    type = /^https?:\/\/|^git@/i.test(location) ? "GIT" : "LOCAL";
+  }
   if (type !== "GIT" && type !== "LOCAL") {
     throw new Error("Source type must be GitHub/Git URL or Local folder.");
   }

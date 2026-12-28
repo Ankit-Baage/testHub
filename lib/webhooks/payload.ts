@@ -20,12 +20,13 @@ export type CiWebhookPayload = {
   testsPassed: number | null;
   testsFailed: number | null;
   testsSkipped: number | null;
+  logs?: string;
 };
 
 const allowedKeys = new Set([
   "projectId", "source", "event", "externalId", "runName", "moduleId", "assignmentId",
   "actor", "branch", "commitSha", "pullRequestUrl", "reportUrl", "minimumGateStatus",
-  "testSuiteStatus", "testsTotal", "testsPassed", "testsFailed", "testsSkipped",
+  "testSuiteStatus", "testsTotal", "testsPassed", "testsFailed", "testsSkipped", "logs",
 ]);
 
 function optionalId(value: unknown, name: string): number | null {
@@ -120,6 +121,9 @@ export function parseCiWebhookPayload(raw: unknown): CiWebhookPayload {
     throw new Error("Test counts exceed testsTotal.");
   }
 
+  const rawLogs = input.logs === undefined || input.logs === null ? "" : String(input.logs).replace(/\r\n/g, "\n");
+  if (rawLogs.length > 100_000 || /[\0]/.test(rawLogs)) throw new Error("logs is invalid.");
+
   return {
     projectId,
     source,
@@ -139,5 +143,6 @@ export function parseCiWebhookPayload(raw: unknown): CiWebhookPayload {
     testsPassed,
     testsFailed,
     testsSkipped,
+    ...(rawLogs ? { logs: rawLogs } : {}),
   };
 }

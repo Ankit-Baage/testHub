@@ -488,7 +488,6 @@ async function ProjectDetailContent({ params }: Props) {
                     <span className="font-semibold text-ink">Run #{run.id}</span>
                     <StatusBadge value={run.status} />
                     <StatusBadge value={run.sourceType} label={run.sourceType === "LOCAL" ? "Local" : "Git"} />
-                    <span className="ui-badge ui-badge-neutral">{run.sourceType === "LOCAL" ? "Local" : "Git"}</span>
                     {run.sourceType === "GIT" && <span className="text-xs text-muted">{run.branch}</span>}
                   </span>
                 }

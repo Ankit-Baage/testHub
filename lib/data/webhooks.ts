@@ -1,6 +1,8 @@
 import "server-only";
 
+import { randomUUID } from "node:crypto";
 import { pool } from "../db";
+import { isSupabaseStorageEnabled, uploadStorageObject } from "../storage/supabase";
 import type { AccessUser } from "../auth/permissions";
 import { isAdmin } from "../../config/auth";
 import {
@@ -112,6 +114,46 @@ export async function deleteCiWebhookConfig(projectId: number): Promise<void> {
  * accepts the payload. Replays of the same (project, external id, event) return
  * the original run without creating a duplicate.
  */
+async function persistWebhookLogs(
+  client: { query: (sql: string, params?: unknown[]) => Promise<{ rows: Record<string, unknown>[] }> },
+  runId: number,
+  logs: string,
+): Promise<void> {
+  const lines = logs.replace(/\r\n/g, "\n").split("\n").filter((line) => line.trim() !== "");
+  let seq = 0;
+  for (const line of lines.slice(0, 500)) {
+    seq += 1;
+    const level = /error|failed/i.test(line) ? "error" : "info";
+    await client.query(
+      `INSERT INTO run_logs (run_id, seq, level, message) VALUES ($1,$2,$3,$4)
+       ON CONFLICT (run_id, seq) DO NOTHING`,
+      [runId, seq, level, line.slice(0, 8000)],
+    );
+  }
+
+  if (!isSupabaseStorageEnabled()) return;
+  const uploader = await client.query(
+    `SELECT id FROM users WHERE is_active = TRUE ORDER BY CASE WHEN role='admin' THEN 0 ELSE 1 END, id ASC LIMIT 1`,
+  );
+  const uploadedBy = uploader.rows[0]?.id;
+  if (!uploadedBy) return;
+
+  const logText = `${logs.slice(0, 100_000)}\n`;
+  const bytes = Buffer.from(logText, "utf8");
+  const storagePath = `data/uploads/${randomUUID()}.log`;
+  await uploadStorageObject(storagePath, bytes, "text/plain");
+  const artifact = await client.query(
+    `INSERT INTO artifacts (storage_path, original_name, mime_type, size_bytes, uploaded_by)
+     VALUES ($1,$2,'text/plain',$3,$4) RETURNING id`,
+    [storagePath, `run-${runId}.log`, bytes.length, uploadedBy],
+  );
+  await client.query(
+    `INSERT INTO run_artifacts (run_id, artifact_id, kind) VALUES ($1,$2,'log') ON CONFLICT DO NOTHING`,
+    [runId, Number(artifact.rows[0].id)],
+  );
+  await client.query(`UPDATE test_runs SET log_storage_path=$2, updated_at=now() WHERE id=$1`, [runId, storagePath]);
+}
+
 export async function recordCiWebhookEvent(
   payload: CiWebhookPayload,
 ): Promise<{ runId: number; duplicate: boolean } | null> {
@@ -185,6 +227,10 @@ export async function recordCiWebhookEvent(
       ],
     );
     const runId = Number(run.rows[0].id);
+
+    if (payload.logs) {
+      await persistWebhookLogs(client, runId, payload.logs);
+    }
 
     await client.query(
       `UPDATE ci_webhook_configs

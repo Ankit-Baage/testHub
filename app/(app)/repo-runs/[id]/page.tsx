@@ -16,27 +16,28 @@ import { listRunReportFiles } from "../../../../lib/data/run-reports";
 import { formatDurationMs } from "../../../../lib/repo-runs/plan";
 import { cancelRepoRunAction } from "../../../../features/repo-runs/actions";
 import { AutoRefresh } from "../../../../features/repo-runs/AutoRefresh";
+import {
+  STATUS_TONE_BOX_CLASS,
+  STATUS_TONE_TEXT_CLASS,
+  statusToneFor,
+} from "../../../../components/ui/StatusBadge";
 
 export const metadata = { title: "Repo Run — TestHub" };
 
 type Props = { params: Promise<{ id: string }> };
 
 function StepIcon({ status }: { status: string }) {
-  if (status === "PASSED") return <CheckCircle2 className="h-5 w-5 text-emerald-600" aria-hidden="true" />;
-  if (status === "FAILED") return <XCircle className="h-5 w-5 text-red-600" aria-hidden="true" />;
-  if (status === "RUNNING") return <Loader2 className="h-5 w-5 animate-spin text-brand" aria-hidden="true" />;
-  if (status === "SKIPPED") return <SkipForward className="h-5 w-5 text-amber-600" aria-hidden="true" />;
-  if (status === "CANCELLED") return <XCircle className="h-5 w-5 text-muted" aria-hidden="true" />;
-  return <CircleDashed className="h-5 w-5 text-muted" aria-hidden="true" />;
+  const tone = statusToneFor(status);
+  const cls = `h-5 w-5 ${STATUS_TONE_TEXT_CLASS[tone]}`;
+  if (tone === "success") return <CheckCircle2 className={cls} aria-hidden="true" />;
+  if (tone === "danger") return <XCircle className={cls} aria-hidden="true" />;
+  if (tone === "loading") return <Loader2 className={`${cls} animate-spin`} aria-hidden="true" />;
+  if (tone === "warning") return <SkipForward className={cls} aria-hidden="true" />;
+  return <CircleDashed className={cls} aria-hidden="true" />;
 }
 
 function stepBorder(status: string): string {
-  if (status === "PASSED") return "border-emerald-200 bg-emerald-50/40";
-  if (status === "FAILED") return "border-red-200 bg-red-50/40";
-  if (status === "RUNNING") return "border-brand/30 bg-brand-soft/30 ring-1 ring-brand/10";
-  if (status === "SKIPPED") return "border-amber-200 bg-amber-50/40";
-  if (status === "CANCELLED") return "border-line bg-surface-2/60";
-  return "border-line bg-surface";
+  return STATUS_TONE_BOX_CLASS[statusToneFor(status)];
 }
 
 async function RepoRunDetailContent({ params }: Props) {

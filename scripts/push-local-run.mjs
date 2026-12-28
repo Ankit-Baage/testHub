@@ -11,11 +11,31 @@
  *   TESTHUB_WEBHOOK_SECRET  Shared secret matching TESTHUB_WEBHOOK_SECRET on Vercel
  *   TESTHUB_PROJECT_ID      Numeric project ID in TestHub
  *   TESTHUB_ASSIGNMENT_ID   Optional active module assignment ID
- *   TESTHUB_SOURCE          Webhook source name (default: "local-cli")
+ *   TESTHUB_SOURCE          Webhook source name (default: "github-actions")
  */
 import { spawnSync } from "node:child_process";
 import crypto from "node:crypto";
 import path from "node:path";
+
+function parseTestCounts(output) {
+  const line = output.split(/\r?\n/).find((l) => /^\s*Tests\b:?\s+.*(passed|failed|skipped|total)/i.test(l));
+  if (!line) return null;
+  const num = (label) => {
+    const match = line.match(new RegExp(`(\\d+)\\s+${label}\\b`, "i"));
+    return match ? Number(match[1]) : 0;
+  };
+  const passed = num("passed");
+  const failed = num("failed");
+  const skipped = num("skipped");
+  let total = num("total");
+  if (!total) {
+    const parenthesis = line.match(/\((\d+)\)/);
+    if (parenthesis) total = Number(parenthesis[1]);
+  }
+  if (!total) total = passed + failed + skipped;
+  if (!passed && !failed && !skipped && !total) return null;
+  return { testsTotal: total, testsPassed: passed, testsFailed: failed, testsSkipped: skipped };
+}
 
 function parseArgs(argv) {
   const out = {};
@@ -41,7 +61,7 @@ async function main() {
   const projectId = Number(args.project || process.env.TESTHUB_PROJECT_ID || "");
   const assignmentRaw = (args.assignment || process.env.TESTHUB_ASSIGNMENT_ID || "").trim();
   const assignmentId = assignmentRaw ? Number(assignmentRaw) : null;
-  const source = (args.source || process.env.TESTHUB_SOURCE || "local-cli").trim();
+  const source = (args.source || process.env.TESTHUB_SOURCE || "github-actions").trim();
   const cmd = (args.cmd || "").trim();
   const cwd = path.resolve(args.cwd || process.cwd());
   const runName = (args.name || `Local: ${path.basename(cwd)} (${cmd})`).slice(0, 120);
@@ -49,7 +69,7 @@ async function main() {
   if (!baseUrl || !secret || !Number.isInteger(projectId) || projectId <= 0 || !cmd ||
       (assignmentId !== null && (!Number.isSafeInteger(assignmentId) || assignmentId <= 0))) {
     console.error(
-      "Usage: node scripts/push-local-run.mjs --url <TESTHUB_URL> --project <ID> --secret <WEBHOOK_SECRET> --cmd \"<command>\" [--assignment <ID>] [--cwd <dir>] [--source local-cli] [--name \"Run name\"]",
+      "Usage: node scripts/push-local-run.mjs --url <TESTHUB_URL> --project <ID> --secret <WEBHOOK_SECRET> --cmd \"<command>\" [--assignment <ID>] [--cwd <dir>] [--source github-actions] [--name \"Run name\"]",
     );
     process.exit(1);
   }
@@ -59,9 +79,17 @@ async function main() {
   const child = spawnSync(cmd, {
     cwd,
     shell: true,
-    stdio: "inherit",
+    encoding: "utf8",
+    maxBuffer: 1024 * 1024,
+    stdio: ["inherit", "pipe", "pipe"],
     env: { ...process.env, CI: "true" },
   });
+  const output = `${child.stdout || ""}${child.stderr || ""}${child.error ? `\n${child.error.message}` : ""}`;
+  if (child.stdout) process.stdout.write(child.stdout);
+  if (child.stderr) process.stderr.write(child.stderr);
+  if (child.error) console.error(child.error.message);
+  const logs = `$ ${cmd}\n${output}`.slice(0, 100_000);
+  const counts = parseTestCounts(output);
   const durationSec = ((Date.now() - startedAt) / 1000).toFixed(1);
   const passed = child.status === 0;
   const event = passed ? "RUN_COMPLETED" : "RUN_FAILED";
@@ -92,6 +120,8 @@ async function main() {
       branch,
       commitSha,
       testSuiteStatus: passed ? "PASSED" : "FAILED",
+      ...(counts || {}),
+      logs,
     }),
   });
 

@@ -57,6 +57,12 @@ describe("CI webhook payload validation", () => {
     expect(parsed.assignmentId).toBe(9);
   });
 
+  it("accepts captured test logs", () => {
+    const parsed = parseCiWebhookPayload({ ...valid, logs: "$ npm test\nTests: 3 passed, 3 total\r\n" });
+    expect(parsed.logs).toBe("$ npm test\nTests: 3 passed, 3 total\n");
+    expect(() => parseCiWebhookPayload({ ...valid, logs: "x".repeat(100_001) })).toThrow(/logs/);
+  });
+
   it("rejects unknown fields", () => {
     expect(() => parseCiWebhookPayload({ ...valid, unexpected: true })).toThrow(/Unexpected field/);
   });

@@ -25,6 +25,8 @@ function message(error: unknown): string {
   const pg = error as { code?: string; constraint?: string };
   if (pg.code === "23505") return "A record with that code already exists.";
   if (pg.code === "23503") return "The selected related record does not exist.";
+  if (error instanceof Error && !pg.code) return error.message;
+  console.error("[projects] action failed", error);
   return "The request could not be completed.";
 }
 

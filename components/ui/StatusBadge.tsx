@@ -33,6 +33,7 @@ const STATUS_TONES: Record<string, StatusTone> = {
   // Warning / attention needed
   UNDER_REVIEW: "warning",
   PENDING: "warning",
+  PENDING_APPROVAL: "warning",
   REVIEW: "warning",
   SKIPPED: "warning",
   WARNING: "warning",
@@ -72,6 +73,24 @@ export const STATUS_TONE_BAR_CLASS: Record<StatusTone, string> = {
   loading: "bg-sky-500",
   info: "bg-sky-400",
   neutral: "bg-slate-400",
+};
+
+export const STATUS_TONE_TEXT_CLASS: Record<StatusTone, string> = {
+  success: "text-emerald-600",
+  danger: "text-rose-600",
+  warning: "text-amber-600",
+  loading: "text-sky-600",
+  info: "text-sky-600",
+  neutral: "text-muted",
+};
+
+export const STATUS_TONE_BOX_CLASS: Record<StatusTone, string> = {
+  success: "border-emerald-200 bg-emerald-50/40",
+  danger: "border-rose-200 bg-rose-50/40",
+  warning: "border-amber-200 bg-amber-50/40",
+  loading: "border-sky-200 bg-sky-50/40",
+  info: "border-sky-200 bg-sky-50/40",
+  neutral: "border-line bg-surface-2/60",
 };
 
 export function statusBarClass(value: string): string {
