@@ -15,7 +15,7 @@ import { SelectField } from "../../../components/ui/SelectField";
 import { TextField } from "../../../components/ui/TextField";
 import { createScheduleAction } from "../../../features/schedules/actions";
 
-export const metadata = { title: "Schedules — TestHub" };
+export const metadata = { title: "Schedules — DevCrew" };
 
 type Props = { searchParams: Promise<{ projectId?: string }> };
 

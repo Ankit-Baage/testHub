@@ -1,5 +1,5 @@
-/* TestHub progressive offline cache (static assets only; never caches authenticated data). */
-const STATIC_CACHE = "testhub-static-v1";
+/* DevCrew progressive offline cache (static assets only; never caches authenticated data). */
+const STATIC_CACHE = "devcrew-static-v1";
 const OFFLINE_URL = "/offline.html";
 const PRECACHE = [OFFLINE_URL, "/icon.svg", "/manifest.webmanifest"];
 

@@ -1,9 +1,9 @@
 "use server";
 
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
-import { authPaths, isAdmin } from "../../config/auth";
+import { authCookies, authPaths, authSession, isAdmin } from "../../config/auth";
 import { signIn, signOut } from "../../auth";
 import { findActiveUserByEmail } from "../../lib/auth/users";
 import {
@@ -48,6 +48,7 @@ export async function loginWithStateAction(
 ): Promise<LoginActionState> {
   const email = String(formData.get("email") ?? "").trim();
   const password = String(formData.get("password") ?? "");
+  const remember = formData.get("remember") === "on";
 
   if (!email) {
     return { ok: false, errorCode: "VALIDATION", message: "Enter your email address", email };
@@ -86,10 +87,14 @@ export async function loginWithStateAction(
     };
   }
 
+  let redirectUrl: string;
   try {
-    await signIn("credentials", { email, password, redirectTo: destination });
-    clearFailures(rateKey);
-    return { ok: true, message: "Signed in", email };
+    redirectUrl = await signIn("credentials", {
+      email,
+      password,
+      redirect: false,
+      redirectTo: destination,
+    });
   } catch (error) {
     if (error instanceof AuthError) {
       recordFailure(rateKey);
@@ -120,6 +125,46 @@ export async function loginWithStateAction(
       email,
     };
   }
+
+  const resultUrl = new URL(redirectUrl, hdrs.get("origin") ?? "http://localhost");
+  if (resultUrl.searchParams.has("error")) {
+    recordFailure(rateKey);
+    if (isBlocked(rateKey)) {
+      return {
+        ok: false,
+        errorCode: "RATE_LIMITED",
+        message: "Too many attempts. Try again in 5 minutes.",
+        email,
+      };
+    }
+    return {
+      ok: false,
+      errorCode: "INVALID_CREDENTIALS",
+      message: "Incorrect email or password",
+      email,
+    };
+  }
+
+  // Auth.js applies its configured seven-day lifetime to every login. Make
+  // unchecked logins browser-session cookies and keep checked logins for that
+  // configured duration.
+  const cookieJar = await cookies();
+  const sessionNames = [authCookies.session, authCookies.sessionSecure];
+  const sessionCookies = cookieJar.getAll().filter(({ name }) =>
+    sessionNames.some((baseName) => name === baseName || name.startsWith(`${baseName}.`)),
+  );
+  for (const cookie of sessionCookies) {
+    cookieJar.set(cookie.name, cookie.value, {
+      httpOnly: true,
+      sameSite: "lax",
+      path: "/",
+      secure: cookie.name.startsWith("__Secure-"),
+      ...(remember ? { maxAge: authSession.maxAgeSeconds } : {}),
+    });
+  }
+
+  clearFailures(rateKey);
+  redirect(destination);
 }
 
 export async function signOutAction() {
@@ -167,7 +212,7 @@ export async function requestPasswordResetAction(
       // Local-first delivery hook: print the single-use reset link in the server
       // terminal in non-production environments until SMTP is configured.
       if (process.env.NODE_ENV !== "production") {
-        console.info(`[TestHub password reset] ${user.email}: ${resetUrl}`);
+        console.info(`[DevCrew password reset] ${user.email}: ${resetUrl}`);
       }
     }
   } catch (error) {

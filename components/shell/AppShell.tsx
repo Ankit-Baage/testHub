@@ -3,7 +3,9 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { FlaskConical, Menu, Plus, X } from "lucide-react";
+import { Menu, Plus, X } from "lucide-react";
+import { DevCrewMark } from "../brand/DevCrewMark";
+import { DevCrewWordmark } from "../brand/DevCrewWordmark";
 import { ConnectivityIndicator } from "./ConnectivityIndicator";
 
 const ROUTE_TITLES: [string, string][] = [
@@ -86,17 +88,15 @@ export function AppShell({
           <Link
             href="/"
             className="flex items-center gap-3 no-underline"
-            aria-label="TestHub home"
+            aria-label="DevCrew home"
           >
             <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-brand to-accent text-white shadow-md shadow-brand/25">
-              <FlaskConical className="h-5 w-5" aria-hidden="true" />
+              <DevCrewMark className="h-6 w-6 text-white" />
             </span>
             <div className="min-w-0 leading-tight">
-              <span className="block text-sm font-bold tracking-tight text-ink">
-                TestHub
-              </span>
+              <DevCrewWordmark className="block text-sm tracking-tight text-ink" />
               <span className="block text-[10px] font-medium text-muted">
-                QA Command Center
+                Tech Team Workspace
               </span>
             </div>
           </Link>
@@ -134,14 +134,12 @@ export function AppShell({
                 onClick={() => setMobileOpen(false)}
               >
                 <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-brand to-accent text-white shadow-md shadow-brand/25">
-                  <FlaskConical className="h-5 w-5" aria-hidden="true" />
+                  <DevCrewMark className="h-6 w-6 text-white" />
                 </span>
                 <div className="leading-tight">
-                  <span className="block text-sm font-bold tracking-tight text-ink">
-                    TestHub
-                  </span>
+                  <DevCrewWordmark className="block text-sm tracking-tight text-ink" />
                   <span className="block text-[10px] font-medium text-muted">
-                    QA Command Center
+                    Tech Team Workspace
                   </span>
                 </div>
               </Link>
@@ -189,13 +187,13 @@ export function AppShell({
 
             <div className="flex items-center gap-2 lg:hidden">
               <span className="grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-br from-brand to-accent text-white">
-                <FlaskConical className="h-4 w-4" aria-hidden="true" />
+                <DevCrewMark className="h-5 w-5 text-white" />
               </span>
             </div>
 
             <div className="min-w-0">
               <div className="flex items-center gap-2 text-xs font-medium text-muted">
-                <span className="hidden sm:inline">TestHub</span>
+                <DevCrewWordmark className="hidden sm:inline" />
                 <span className="hidden text-line sm:inline">/</span>
                 <Suspense fallback={<span className="font-semibold text-ink">Workspace</span>}>
                   <BreadcrumbLabel />

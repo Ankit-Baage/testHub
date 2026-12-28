@@ -14,7 +14,7 @@ import {
 } from "../../../../lib/data/assignments";
 import { formatStatus } from "../../../../lib/data/types";
 
-export const metadata = { title: "Team Member — TestHub" };
+export const metadata = { title: "Team Member — DevCrew" };
 
 type Props = { params: Promise<{ id: string }> };
 

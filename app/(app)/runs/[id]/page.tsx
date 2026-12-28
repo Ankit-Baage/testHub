@@ -11,7 +11,7 @@ import { getRunById, listRunLogs, listRunArtifacts } from "../../../../lib/data/
 import { ActionForm } from "../../../../components/ui/ActionForm";
 import { cancelRunAction } from "../../../../features/runs/actions";
 
-export const metadata = { title: "Run — TestHub" };
+export const metadata = { title: "Run — DevCrew" };
 
 type Props = { params: Promise<{ id: string }> };
 

@@ -15,7 +15,7 @@ import { SelectField } from "../../../components/ui/SelectField";
 import { TextField } from "../../../components/ui/TextField";
 import { upsertCiWebhookConfigAction } from "../../../features/webhooks/actions";
 
-export const metadata = { title: "Webhooks — TestHub" };
+export const metadata = { title: "Webhooks — DevCrew" };
 
 type Props = { searchParams: Promise<{ projectId?: string }> };
 

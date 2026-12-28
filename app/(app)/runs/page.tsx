@@ -6,7 +6,7 @@ import { RecordTable, type RecordColumn } from "../../../components/ui/RecordTab
 import { requireUser } from "../../../lib/auth/session";
 import { listRunsForUser } from "../../../lib/data/runs";
 
-export const metadata = { title: "Runs — TestHub" };
+export const metadata = { title: "Runs — DevCrew" };
 
 const columns: RecordColumn[] = [
   { key: "label", header: "Run", kind: "link", href: "/runs/{id}", sortKey: "id", subKey: "name" },

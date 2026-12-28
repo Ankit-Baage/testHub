@@ -12,7 +12,7 @@ import {
   Mail,
 } from "lucide-react";
 
-export const metadata = { title: "Sign In UI State Sheet — TestHub" };
+export const metadata = { title: "Sign In UI State Sheet — DevCrew" };
 
 type InputStateCardProps = {
   label: string;
@@ -126,7 +126,7 @@ export default function LoginStatesPage() {
     <div className="w-full max-w-[1200px] space-y-8 py-4">
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-[8px] border border-[#E2E8F0] bg-[#FFFFFF] p-6">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-[#4F46E5]">TestHub Design System</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-[#4F46E5]">DevCrew Design System</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#0F172A]">
             Sign In — UI State Sheet
           </h1>

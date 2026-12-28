@@ -16,7 +16,7 @@ import { TextAreaField } from "../../../../components/ui/TextAreaField";
 import { TextField } from "../../../../components/ui/TextField";
 import { updateTestCaseAction, saveManualExecutionAction, setTestCasePublishedAction } from "../../../../features/test-cases/actions";
 
-export const metadata = { title: "Test Case — TestHub" };
+export const metadata = { title: "Test Case — DevCrew" };
 
 type Props = { params: Promise<{ id: string }> };
 

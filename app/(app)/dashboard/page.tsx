@@ -27,7 +27,7 @@ import { getQualityOverview } from "../../../lib/data/quality";
 import { listProjectGateSummaries } from "../../../lib/data/quality-gates";
 import { pool } from "../../../lib/db";
 
-export const metadata = { title: "Tech Lead Dashboard - TestHub" };
+export const metadata = { title: "Tech Lead Dashboard - DevCrew" };
 
 async function count(table: string, where = ""): Promise<number> {
   const result = await pool.query(`SELECT count(*)::int AS n FROM ${table} ${where}`);
@@ -295,7 +295,7 @@ async function AdminDashboardContent() {
           <div>
             <p className="text-xs font-semibold uppercase tracking-widest text-muted">Insights</p>
             <h2 className="mt-1 text-lg font-semibold tracking-tight text-ink">Workspace snapshot</h2>
-            <p className="mt-1 text-sm text-muted">Real counts from your local Test Hub database. No fake metrics.</p>
+            <p className="mt-1 text-sm text-muted">Real counts from your local DevCrew database. No fake metrics.</p>
           </div>
           <Link href="/analytics" className="ui-link inline-flex items-center gap-1 text-xs">
             View analytics

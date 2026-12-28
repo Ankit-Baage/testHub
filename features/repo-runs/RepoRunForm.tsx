@@ -154,7 +154,7 @@ export function RepoRunForm({ localRootsEnabled = false }: { localRootsEnabled?:
         <div>
           <h2 className="text-base font-semibold text-ink">Run tests</h2>
           <p className="mt-1 text-sm text-muted">
-            Run the Test Hub minimum gate and the project’s own tests from a trusted Git URL or an allowed local folder.
+            Run the DevCrew minimum gate and the project’s own tests from a trusted Git URL or an allowed local folder.
           </p>
         </div>
         <span className="ui-badge ui-badge-info">Trusted sources</span>

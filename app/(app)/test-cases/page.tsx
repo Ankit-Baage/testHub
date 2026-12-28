@@ -8,7 +8,7 @@ import { listProjectsForUser } from "../../../lib/data/projects";
 import { TestCasesFilter } from "../../../features/test-cases/TestCasesFilter";
 import { TestCasesTable } from "../../../features/test-cases/TestCasesTable";
 
-export const metadata = { title: "Test Cases — TestHub" };
+export const metadata = { title: "Test Cases — DevCrew" };
 
 type Props = { searchParams: Promise<{ projectId?: string }> };
 

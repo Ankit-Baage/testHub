@@ -11,7 +11,7 @@ import { TextAreaField } from "../../../../components/ui/TextAreaField";
 import { TextField } from "../../../../components/ui/TextField";
 import { createReportAction } from "../../../../features/reports/actions";
 
-export const metadata = { title: "New report — TestHub" };
+export const metadata = { title: "New report — DevCrew" };
 
 type Props = { searchParams: Promise<{ projectId?: string; moduleId?: string }> };
 

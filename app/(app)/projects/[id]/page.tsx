@@ -52,7 +52,7 @@ import {
   toggleQualityGatePolicyAction,
 } from "../../../../features/quality-gates/actions";
 
-export const metadata = { title: "Project — TestHub" };
+export const metadata = { title: "Project — DevCrew" };
 
 type Props = { params: Promise<{ id: string }> };
 

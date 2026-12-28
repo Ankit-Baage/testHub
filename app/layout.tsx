@@ -25,15 +25,15 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "TestHub",
+    default: "DevCrew",
     template: "%s",
   },
-  description: "Internal QA automation and test management platform.",
-  applicationName: "TestHub",
+  description: "A shared workspace for assigning and tracking work across technical teams.",
+  applicationName: "DevCrew",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    title: "TestHub",
+    title: "DevCrew",
     statusBarStyle: "default",
   },
   icons: {

@@ -11,7 +11,7 @@ import { listReportsForUser } from "../../../lib/data/reports";
 import { listProjectsForUser } from "../../../lib/data/projects";
 import { listTesters } from "../../../lib/data/team";
 
-export const metadata = { title: "Reports — TestHub" };
+export const metadata = { title: "Reports — DevCrew" };
 
 type Props = { searchParams: Promise<{ projectId?: string; status?: string; authorId?: string }> };
 

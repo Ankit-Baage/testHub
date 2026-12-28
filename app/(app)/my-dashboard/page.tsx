@@ -35,7 +35,7 @@ import { getQualityOverview } from "../../../lib/data/quality";
 import { listProjectGateSummaries } from "../../../lib/data/quality-gates";
 import { pool } from "../../../lib/db";
 
-export const metadata = { title: "My Dashboard — TestHub" };
+export const metadata = { title: "My Dashboard — DevCrew" };
 
 
 

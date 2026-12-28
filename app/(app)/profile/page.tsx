@@ -10,7 +10,7 @@ import { avatarUrlForUser } from "../../../lib/data/avatar-paths";
 import { ProfileForm } from "../../../features/profile/ProfileForm";
 import { ChangePasswordForm } from "../../../features/profile/ChangePasswordForm";
 
-export const metadata = { title: "Profile — TestHub" };
+export const metadata = { title: "Profile — DevCrew" };
 
 function formatDate(value: Date | null): string {
   if (!value) return "—";

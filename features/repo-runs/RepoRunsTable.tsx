@@ -78,7 +78,7 @@ export function RepoRunsTable({ runs }: { runs: RepoRunRow[] }) {
       getRowId={(row) => String(row.id)}
       searchPlaceholder="Search runs by source, branch, status, or requester..."
       emptyTitle="No repository runs yet"
-      emptyDescription="Start a run above to execute the Test Hub gate or a project's own tests."
+      emptyDescription="Start a run above to execute the DevCrew gate or a project's own tests."
       caption="Repository test runs"
       enableSearch={runs.length > 0}
     />

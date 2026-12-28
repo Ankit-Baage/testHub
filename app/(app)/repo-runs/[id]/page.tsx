@@ -22,7 +22,7 @@ import {
   statusToneFor,
 } from "../../../../components/ui/StatusBadge";
 
-export const metadata = { title: "Repo Run — TestHub" };
+export const metadata = { title: "Repo Run — DevCrew" };
 
 type Props = { params: Promise<{ id: string }> };
 

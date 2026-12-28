@@ -12,7 +12,7 @@ import { ActionForm } from "../../../components/ui/ActionForm";
 import { createTesterAction } from "../../../features/team/actions";
 import { TeamTable } from "../../../features/team/TeamTable";
 
-export const metadata = { title: "Team — TestHub" };
+export const metadata = { title: "Team — DevCrew" };
 
 async function TeamContent() {
   const admin = await requireAdmin();

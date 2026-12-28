@@ -1,6 +1,6 @@
-# Test Hub
+# DevCrew
 
-Internal QA automation and test management platform. Built in phases; current state: **Phase 9 - Shared organization work and CI attribution**. See `PROJECT_AUDIT.md` for the audit and `IMPLEMENTATION_PLAN.md` for the approved roadmap.
+A shared workspace for assigning and tracking work across technical teams. Built in phases; current state: **Phase 9 - Shared organization work and CI attribution**. See `PROJECT_AUDIT.md` for the audit and `IMPLEMENTATION_PLAN.md` for the approved roadmap.
 
 ## Current state
 
@@ -145,9 +145,9 @@ The worker is a separate process; it executes only server-allowlisted commands a
 - `/work`, test cases, manual executions, project-linked repository runs, and CI runs are readable by every active member of the project's organization. Writes and assignment changes continue to use the existing project/module access checks.
 - Test case publication is an admin action that marks a case as an official organization test. Reports and tester work are visible to all active organization members; an admin can publish a report as an official report.
 - CI callbacks may attach `assignmentId`, `moduleId`, `actor`, `branch`, `commitSha`, `pullRequestUrl`, `reportUrl`, `minimumGateStatus`, `testSuiteStatus`, and the four test counts. Supplied assignments and modules are checked against the stated project. A linked run appears on `/work` and `/runs`.
-- For a local workstation run, `npm run push-local-run -- --url <TESTHUB_URL> --project <PROJECT_ID> --assignment <ASSIGNMENT_ID> --secret <WEBHOOK_SECRET> --cmd "npm test"` runs the command locally and posts its status, current Git branch/commit, and optional assignment link to Test Hub. The assignment flag can also come from `TESTHUB_ASSIGNMENT_ID`.
-- For GitHub, configure `TESTHUB_WEBHOOK_SECRET` on the Test Hub server and save a project/source config under **Webhooks**. In the repository, add Actions secret `TESTHUB_WEBHOOK_SECRET` with the same value, and configure `TESTHUB_URL`, `TESTHUB_PROJECT_ID`, and (for assigned work) `TESTHUB_ASSIGNMENT_ID`. The source must match the saved source name, such as `github-actions`.
-- Add an always-run callback step after the repository's minimum gate and module test steps. POST to `${TESTHUB_URL}/api/webhooks/ci` with header `x-testhub-webhook-secret`, choosing `RUN_COMPLETED` for success or `RUN_FAILED` for failure. Include the GitHub run, commit, branch and gate/test outcomes. Use the GitHub Actions run URL as `reportUrl`; upload detailed JUnit or other test reports as workflow artifacts if the test runner produces them. This callback records the outcome in Test Hub; the actual test commands still run in GitHub Actions.
+- For a local workstation run, `npm run push-local-run -- --url <TESTHUB_URL> --project <PROJECT_ID> --assignment <ASSIGNMENT_ID> --secret <WEBHOOK_SECRET> --cmd "npm test"` runs the command locally and posts its status, current Git branch/commit, and optional assignment link to DevCrew. The assignment flag can also come from `TESTHUB_ASSIGNMENT_ID`.
+- For GitHub, configure `TESTHUB_WEBHOOK_SECRET` on the DevCrew server and save a project/source config under **Webhooks**. In the repository, add Actions secret `TESTHUB_WEBHOOK_SECRET` with the same value, and configure `TESTHUB_URL`, `TESTHUB_PROJECT_ID`, and (for assigned work) `TESTHUB_ASSIGNMENT_ID`. The source must match the saved source name, such as `github-actions`.
+- Add an always-run callback step after the repository's minimum gate and module test steps. POST to `${TESTHUB_URL}/api/webhooks/ci` with header `x-testhub-webhook-secret`, choosing `RUN_COMPLETED` for success or `RUN_FAILED` for failure. Include the GitHub run, commit, branch and gate/test outcomes. Use the GitHub Actions run URL as `reportUrl`; upload detailed JUnit or other test reports as workflow artifacts if the test runner produces them. This callback records the outcome in DevCrew; the actual test commands still run in GitHub Actions.
 
 Example body (the workflow should construct success/failure event and omit unavailable optional fields):
 
@@ -187,7 +187,7 @@ Example body (the workflow should construct success/failure event and omit unava
 - Testers can select non-protected branches; `main`/`master` are admin-only. The detected default branch is preselected when it is permitted for the current role.
 - Private repos use **server-configured credentials only** (`TESTHUB_GIT_HTTP_TOKEN` / optional `TESTHUB_GIT_HTTP_USERNAME`, or machine SSH keys for SSH URLs). Credentials are never accepted in the UI and are redacted from logs.
 - Repos must match server policy (`TESTHUB_ALLOWED_REPO_URL_PREFIXES` or `TESTHUB_ALLOWED_REPO_HOSTS`). Default hosts are GitHub/GitLab/Bitbucket.
-- The worker pipeline is: shallow clone selected branch -> `npm ci`/`npm install` if `package.json` exists -> Test Hub minimum gate (repo's `gate:minimum`/`gate:static`, else available lint/typecheck/build + production audit) -> repository tests (`npm run test`). Missing/non-applicable steps are skipped with a reason; missing test script shows **No test found**.
+- The worker pipeline is: shallow clone selected branch -> `npm ci`/`npm install` if `package.json` exists -> DevCrew minimum gate (repo's `gate:minimum`/`gate:static`, else available lint/typecheck/build + production audit) -> repository tests (`npm run test`). Missing/non-applicable steps are skipped with a reason; missing test script shows **No test found**.
 - Step timeline, animated status, duration, logs, and final pass/fail are stored in `repo_test_runs`/`repo_test_run_steps` and shown on `/repo-runs/<id>` with 3-second auto-refresh while active.
 - Limits: 15 minutes per step, 30 minutes total, capped captured logs, workspace cleanup after the run. Docker sandboxing is not used in this MVP; Docker remains useful for local Postgres/Redis.
 
@@ -206,11 +206,11 @@ Example body (the workflow should construct success/failure event and omit unava
   - `artifacts/` (recognized JUnit XML, Jest/Vitest JSON, Playwright JSON/XML result files, up to size/count caps)
 - Real parsed test counts (total/passed/failed/skipped) are derived from those artifacts only; when none are found the UI shows **Not available** instead of inventing numbers.
 - `/run-reports` lists run reports scoped to your access, and `/repo-runs/<id>` includes a browsable file list with view/download links via `/api/repo-runs/<id>/report?file=...`.
-- Runs do **not** auto-create Test Hub QA reports; automated run evidence stays separate from manual/approved QA reports.
+- Runs do **not** auto-create DevCrew QA reports; automated run evidence stays separate from manual/approved QA reports.
 
 ### How to run repo tests (Admin / Tester)
 
-#### One-time setup (machine running Test Hub)
+#### One-time setup (machine running DevCrew)
 
 1. Start services and app:
    ```bash
@@ -279,7 +279,7 @@ Already automated:
 - Clone, install, minimum gate, repo tests, status updates, logs, durations, pass/fail, and Git workspace cleanup.
 - Allowlisted local folder discovery/verification, as-is local execution, and per-run report folders with real parsed test counts from JUnit/Jest/Vitest/Playwright artifacts.
 - Auto-refresh of the run detail page while a run is active.
-- Test Hub's own minimum gate (`npm run gate:minimum`) and local scheduled runs via `/schedules`.
+- DevCrew's own minimum gate (`npm run gate:minimum`) and local scheduled runs via `/schedules`.
 - Inbound CI results via `/api/webhooks/ci` (record-only).
 
 Useful next automations (not in this MVP):
@@ -295,7 +295,7 @@ Useful next automations (not in this MVP):
 - Added a local Playwright baseline for public web pages (`tests/e2e/`): smoke (key routes load, expected UI visible, no console/page errors), internal link/asset integrity, automated accessibility scan (axe WCAG A/AA, serious/critical), and baseline security-header checks.
 - Run it with `npm run test:e2e` (install browser once with `npm run test:e2e:install`). The Playwright config starts `next dev` on port 3100 unless `PLAYWRIGHT_BASE_URL` is set.
 - `npm run gate:minimum` runs the full local minimum gate: lint, typecheck, unit tests, build, production dependency audit, then Playwright e2e checks.
-- Default run-command examples for the existing Test Hub run/schedule allowlist are documented in `.env.example` (static gate, full gate, smoke, a11y, links/assets, security headers).
+- Default run-command examples for the existing DevCrew run/schedule allowlist are documented in `.env.example` (static gate, full gate, smoke, a11y, links/assets, security headers).
 - This gate covers baseline website checks; project-specific mandatory tests (auth/roles, business flows, data permissions, payments/PII) still need project-specific cases.
 
 ## Folder layout

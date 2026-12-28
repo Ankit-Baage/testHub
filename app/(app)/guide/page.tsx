@@ -19,7 +19,7 @@ import { ConnectivityFallback } from "../../../components/ui/ConnectivityFallbac
 import { isAdmin } from "../../../config/auth";
 import { requireUser } from "../../../lib/auth/session";
 
-export const metadata = { title: "How to Use — TestHub" };
+export const metadata = { title: "How to Use — DevCrew" };
 
 type StepItem = {
   step: string;
@@ -55,7 +55,7 @@ async function GuideContent() {
   return (
     <main className="space-y-7">
       <PageHeader
-        title="How to use TestHub"
+        title="How to use DevCrew"
         description="Step-by-step playbook for Tech Leads and QA Testers covering every workflow—projects, manual testing, QA reports, local runs, and GitHub CI."
         icon={BookOpen}
       />
@@ -281,7 +281,7 @@ async function GuideContent() {
                 4. Automated Runs: Local Projects &amp; GitHub Repositories
               </h2>
               <p className="text-xs text-muted">
-                Test both local laptop codebases and GitHub repos without ever storing source folders in TestHub.
+                Test both local laptop codebases and GitHub repos without ever storing source folders in DevCrew.
               </p>
             </div>
           </div>
@@ -313,7 +313,7 @@ async function GuideContent() {
               </code>
             </div>
             <p className="mt-2 text-xs text-muted">
-              Only the pass/fail result and run name are sent to TestHub—your project folder stays on your laptop.
+              Only the pass/fail result and run name are sent to DevCrew—your project folder stays on your laptop.
             </p>
           </div>
 

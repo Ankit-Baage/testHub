@@ -14,7 +14,7 @@ import { SelectField } from "../../../components/ui/SelectField";
 import { TextField } from "../../../components/ui/TextField";
 import { generateAiDraftAction } from "../../../features/ai-drafts/actions";
 
-export const metadata = { title: "AI drafts — TestHub" };
+export const metadata = { title: "AI drafts — DevCrew" };
 
 type Props = { searchParams: Promise<{ projectId?: string; status?: string }> };
 

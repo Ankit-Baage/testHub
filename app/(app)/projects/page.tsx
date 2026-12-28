@@ -13,7 +13,7 @@ import { TextField } from "../../../components/ui/TextField";
 import { ProjectsTable } from "../../../features/projects/ProjectsTable";
 import { projectSourceHref } from "../../../lib/projects/source";
 
-export const metadata = { title: "Projects — TestHub" };
+export const metadata = { title: "Projects — DevCrew" };
 
 function fmtDate(value: Date): string {
   return value.toISOString().slice(0, 10);

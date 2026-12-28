@@ -8,7 +8,7 @@ import { requireUser } from "../../../lib/auth/session";
 import { listRepoRunsForUser } from "../../../lib/data/repo-runs";
 import { formatDurationMs } from "../../../lib/repo-runs/plan";
 
-export const metadata = { title: "Run Reports — TestHub" };
+export const metadata = { title: "Run Reports — DevCrew" };
 
 const columns: RecordColumn[] = [
   { key: "label", header: "Run", kind: "link", href: "/repo-runs/{id}", sortKey: "id" },

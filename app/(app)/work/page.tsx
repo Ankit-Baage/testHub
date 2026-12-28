@@ -7,7 +7,7 @@ import { StatusBadge } from "../../../components/ui/StatusBadge";
 import { requireUser } from "../../../lib/auth/session";
 import { listOrganizationWorkItems } from "../../../lib/data/assignments";
 
-export const metadata = { title: "Team Work — TestHub" };
+export const metadata = { title: "Team Work — DevCrew" };
 
 async function TeamWorkContent() {
   const user = await requireUser();

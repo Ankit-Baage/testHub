@@ -25,7 +25,7 @@ import { TextAreaField } from "../../../../components/ui/TextAreaField";
 import { TextField } from "../../../../components/ui/TextField";
 import { addReportCommentAction, reviewReportAction, resubmitReportAction, setReportPublishedAction } from "../../../../features/reports/actions";
 
-export const metadata = { title: "Report — TestHub" };
+export const metadata = { title: "Report — DevCrew" };
 
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ version?: string }> };
 

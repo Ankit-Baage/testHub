@@ -9,7 +9,7 @@ import { formatDurationMs } from "../../../lib/repo-runs/plan";
 import { RepoRunForm } from "../../../features/repo-runs/RepoRunForm";
 import { RepoRunsTable } from "../../../features/repo-runs/RepoRunsTable";
 
-export const metadata = { title: "Repo Test Runs — TestHub" };
+export const metadata = { title: "Repo Test Runs — DevCrew" };
 
 async function RepoRunsContent() {
   const user = await requireUser();

@@ -1,20 +1,22 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { AlertTriangle, ArrowLeft, FlaskConical } from "lucide-react";
+import { AlertTriangle, ArrowLeft } from "lucide-react";
+import { DevCrewMark } from "@/components/brand/DevCrewMark";
+import { DevCrewWordmark } from "@/components/brand/DevCrewWordmark";
 import { ResetPasswordForm } from "@/features/auth/ResetPasswordForm";
 import { findPasswordResetToken } from "@/lib/auth/password-reset";
 
-export const metadata = { title: "Reset Password — TestHub" };
+export const metadata = { title: "Reset Password — DevCrew" };
 
 function InvalidTokenCard() {
   return (
     <div className="w-full max-w-md">
       <div className="mb-7 flex items-center gap-3.5">
         <span className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-brand to-accent text-white shadow-lg shadow-brand/25">
-          <FlaskConical className="h-6 w-6" aria-hidden="true" />
+          <DevCrewMark className="h-7 w-7 text-white" />
         </span>
         <div>
-          <h1 className="text-xl font-bold tracking-tight text-ink">TestHub</h1>
+          <DevCrewWordmark className="text-xl tracking-tight text-ink" />
           <p className="text-xs font-medium text-muted">Password recovery</p>
         </div>
       </div>
