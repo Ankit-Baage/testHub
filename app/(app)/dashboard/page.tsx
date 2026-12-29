@@ -6,13 +6,13 @@ import { StatCard } from "../../../components/ui/StatCard";
 import { StatusBadge } from "../../../components/ui/StatusBadge";
 import { requireAdmin } from "../../../lib/auth/session";
 import { getUserProfileById } from "../../../lib/auth/users";
-import { listProjectsForUser } from "../../../lib/data/projects";
 import { listAllUsers } from "../../../lib/data/team";
 import { listOrganizationWorkItems } from "../../../lib/data/assignments";
 import { avatarUrlForUser } from "../../../lib/data/avatar-paths";
 import { roles } from "../../../config/auth";
-import { roleLabel } from "../../../lib/auth/role-labels";
 import { pool } from "../../../lib/db";
+import { getDashboardProjects, getDashboardTeams, projectStatusSlices } from "../../../lib/data/dashboard";
+import { ProjectsOverviewCard, TeamsOverviewCard } from "../../../modules/admin/dashboard/DashboardCharts";
 
 export const metadata = { title: "Organization Overview — Task Management Center" };
 
@@ -54,12 +54,13 @@ async function listLeadOverviews(): Promise<LeadOverview[]> {
 
 async function AdminDashboardContent() {
   const admin = await requireAdmin();
-  const [profile, projects, users, workItems, leads] = await Promise.all([
+  const [profile, users, workItems, leads, dashboardProjects, teams] = await Promise.all([
     getUserProfileById(admin.id),
-    listProjectsForUser(admin),
     listAllUsers(),
     listOrganizationWorkItems({ id: admin.id, role: admin.role }),
     listLeadOverviews(),
+    getDashboardProjects(admin),
+    getDashboardTeams(),
   ]);
 
   const displayName = profile?.name ?? admin.name ?? admin.email;
@@ -67,7 +68,8 @@ async function AdminDashboardContent() {
   const activeLeads = leads.filter((lead) => lead.isActive).length;
   const teamMembers = users.filter((user) => user.role !== roles.admin);
   const activeMembers = teamMembers.filter((member) => member.isActive).length;
-  const activeProjects = projects.filter((project) => project.isActive).length;
+  const slices = projectStatusSlices(dashboardProjects);
+  const completedProjects = slices.find((s) => s.status === "COMPLETED")?.count ?? 0;
   const activeWork = workItems.filter((item) => item.status !== "APPROVED").length;
 
   return (
@@ -80,7 +82,7 @@ async function AdminDashboardContent() {
           <div className="min-w-0">
             <p className="text-xs font-semibold uppercase tracking-widest text-brand-sky">Organization oversight</p>
             <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">Welcome back, {displayName}</h1>
-            <p className="mt-2 text-sm text-white/75">Review teams, projects, and delivery status across the organization.</p>
+            <p className="mt-2 text-sm text-white/75">Track project progress, team capacity, and delivery across the organization.</p>
           </div>
         </div>
       </section>
@@ -88,9 +90,14 @@ async function AdminDashboardContent() {
       <section aria-label="Organization summary" className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard label="Tech Leads" value={activeLeads} hint={`${leads.length} total`} href="/team" icon={Users} tone="brand" />
         <StatCard label="Team Members" value={activeMembers} hint={`${teamMembers.length} total`} href="/team" icon={Users} tone="success" />
-        <StatCard label="Active Projects" value={activeProjects} hint={`${projects.length} total`} href="/projects" icon={FolderKanban} tone="info" />
+        <StatCard label="Projects" value={dashboardProjects.length} hint={`${completedProjects} completed`} href="/projects" icon={FolderKanban} tone="info" />
         <StatCard label="Open Assignments" value={activeWork} hint={`${workItems.length} active assignments`} href="/work" icon={Workflow} tone="warning" />
       </section>
+
+      <div className="grid gap-6 xl:grid-cols-2">
+        <ProjectsOverviewCard projects={dashboardProjects} slices={slices} />
+        <TeamsOverviewCard teams={teams} />
+      </div>
 
       <section className="ui-card overflow-hidden">
         <div className="flex items-center justify-between gap-3 border-b border-line px-5 py-4">
@@ -178,9 +185,11 @@ function AdminDashboardSkeleton() {
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         {[0, 1, 2, 3].map((item) => <div key={item} className="ui-card h-32 animate-pulse" />)}
       </div>
+      <div className="grid gap-6 xl:grid-cols-2">
+        <div className="ui-card h-72 animate-pulse" />
+        <div className="ui-card h-72 animate-pulse" />
+      </div>
       <div className="ui-card h-64 animate-pulse" />
-      <div className="ui-card h-72 animate-pulse" />
     </main>
   );
 }
-

@@ -41,8 +41,7 @@ function progressStatus(total: number, approved: number): "COMPLETED" | "IN_PROG
   if (total <= 0) return "NOT_STARTED";
   if (approved >= total) return "COMPLETED";
   if (approved > 0) return "IN_PROGRESS";
-  // total > 0 but none approved
-  return "IN_PROGRESS";
+  return "NOT_STARTED";
 }
 
 export async function getDashboardProjects(user: AccessUser): Promise<ProjectDashboardRow[]> {

@@ -1,21 +1,21 @@
-import { Suspense } from "react";
+﻿import { Suspense } from "react";
 import { FolderKanban } from "lucide-react";
 import { PageHeader } from "../../../components/ui/PageHeader";
 import { ConnectivityFallback } from "../../../components/ui/ConnectivityFallback";
 import { requireUser } from "../../../lib/auth/session";
 import { isAdmin, isTechLead } from "../../../config/auth";
-import { listProjectsForUser } from "../../../lib/data/projects";
+import { listProjectOverviewsForUser } from "../../../lib/data/projects";
 import { createProjectAction } from "../../../features/projects/actions";
 import { ActionForm } from "../../../components/ui/ActionForm";
 import { SelectField } from "../../../components/ui/SelectField";
 import { TextAreaField } from "../../../components/ui/TextAreaField";
 import { TextField } from "../../../components/ui/TextField";
-import { ProjectsTable } from "../../../features/projects/ProjectsTable";
-import { projectSourceHref } from "../../../lib/projects/source";
+import { ProjectsOverviewTable } from "../../../features/projects/ProjectsOverviewTable";
 
-export const metadata = { title: "Projects — DevCrew" };
+export const metadata = { title: "Projects — Task Management Center" };
 
-function fmtDate(value: Date): string {
+function fmtDate(value: Date | null): string {
+  if (!value) return "";
   return value.toISOString().slice(0, 10);
 }
 
@@ -23,7 +23,7 @@ async function ProjectsContent() {
   const user = await requireUser();
   const admin = isAdmin(user.role);
   const techLead = isTechLead(user.role);
-  const projects = await listProjectsForUser(user);
+  const projects = await listProjectOverviewsForUser(user);
 
   return (
     <>
@@ -31,8 +31,8 @@ async function ProjectsContent() {
         title="Projects"
         description={
           admin
-            ? "Projects are the main workspace. Each project has modules, test cases, and test history."
-            : "Projects assigned to you. Open a project to see its modules, test cases, and test history."
+            ? "Projects across the organization. Track assignment, team lead ownership, and completion."
+            : "Projects assigned to you. Track progress, team lead ownership, and completion."
         }
         icon={FolderKanban}
       />
@@ -78,19 +78,17 @@ async function ProjectsContent() {
       <section className="animate-enter space-y-3">
         <div>
           <h2 className="text-base font-bold text-ink">{admin ? "All projects" : "Assigned projects"}</h2>
-          <p className="mt-0.5 text-sm text-muted">Click a project to open its modules, test history, steps, and reports.</p>
+          <p className="mt-0.5 text-sm text-muted">ID, team lead, completion, and assignment date. Open a project for modules, runs, and reports.</p>
         </div>
-        <ProjectsTable
+        <ProjectsOverviewTable
           projects={projects.map((project) => ({
             id: project.id,
             name: project.name,
             code: project.code,
-            sourceType: project.sourceType,
-            sourceLocation: project.sourceLocation,
-            sourceHref: projectSourceHref(project.sourceType, project.sourceLocation),
             status: project.status,
-            createdAt: fmtDate(project.createdAt),
-            updatedAt: fmtDate(project.updatedAt),
+            assignedAt: fmtDate(project.assignedAt ?? project.createdAt),
+            techLeadNames: project.techLeadNames,
+            completionPercent: project.completionPercent,
           }))}
         />
       </section>
@@ -101,7 +99,7 @@ async function ProjectsContent() {
 export default function ProjectsPage() {
   return (
     <main className="space-y-6">
-      <Suspense fallback={<ConnectivityFallback variant="table" rows={4} cols={7} />}>
+      <Suspense fallback={<ConnectivityFallback variant="table" rows={4} cols={5} />}>
         <ProjectsContent />
       </Suspense>
     </main>

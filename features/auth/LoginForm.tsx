@@ -86,7 +86,7 @@ export function LoginForm() {
               Keep every handoff visible, from the first design to the final release.
             </p>
             <blockquote className="mt-6 border-l-2 border-[#f99d1b] pl-4 text-sm font-medium leading-6 text-white/90">
-              "Great teams make the next step clear and move forward together."
+              &ldquo;Great teams make the next step clear and move forward together.&rdquo;
             </blockquote>
             <Workstreams />
           </div>

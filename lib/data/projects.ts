@@ -1,4 +1,4 @@
-import "server-only";
+﻿import "server-only";
 
 import { pool } from "../db";
 import type { AccessUser } from "../auth/permissions";
@@ -18,6 +18,14 @@ export type ProjectRow = {
   sourceLocation: string | null;
   createdAt: Date;
   updatedAt: Date;
+};
+
+export type ProjectOverviewRow = ProjectRow & {
+  assignedAt: Date | null;
+  techLeadNames: string[];
+  totalAssignments: number;
+  approvedAssignments: number;
+  completionPercent: number;
 };
 
 const PROJECT_COLUMNS = `p.id, p.name, p.code, p.description, p.status, p.is_active,
@@ -57,6 +65,59 @@ export async function listProjectsForUser(user: AccessUser): Promise<ProjectRow[
     params,
   );
   return result.rows.map(mapProject);
+}
+
+export async function listProjectOverviewsForUser(user: AccessUser): Promise<ProjectOverviewRow[]> {
+  const visible = await loadVisibleProjectIds(user);
+  if (visible !== null && visible.length === 0) return [];
+
+  const params: unknown[] = [];
+  let where = "WHERE p.is_active = TRUE";
+  if (visible !== null) {
+    params.push(visible);
+    where += ` AND p.id = ANY($${params.length}::bigint[])`;
+  }
+
+  const result = await pool.query(
+    `SELECT ${PROJECT_COLUMNS},
+            lead.name AS tech_lead_name,
+            COALESCE(stats.total_assignments, 0)::int AS total_assignments,
+            COALESCE(stats.approved_assignments, 0)::int AS approved_assignments,
+            assign_dates.assigned_at
+       FROM projects p
+       LEFT JOIN users lead ON lead.id = p.tech_lead_id
+       LEFT JOIN (
+         SELECT ta.project_id,
+                COUNT(*) FILTER (WHERE ta.is_active = TRUE)::int AS total_assignments,
+                COUNT(*) FILTER (WHERE ta.is_active = TRUE AND ta.status = 'APPROVED')::int AS approved_assignments
+           FROM test_assignments ta
+          GROUP BY ta.project_id
+       ) stats ON stats.project_id = p.id
+       LEFT JOIN (
+         SELECT project_id, MIN(created_at) AS assigned_at
+           FROM project_assignments
+          WHERE is_active = TRUE
+          GROUP BY project_id
+       ) assign_dates ON assign_dates.project_id = p.id
+       ${where}
+      ORDER BY p.name ASC, p.id ASC`,
+    params,
+  );
+
+  return result.rows.map((row) => {
+    const total = Number(row.total_assignments ?? 0);
+    const approved = Number(row.approved_assignments ?? 0);
+    const completionPercent = total > 0 ? Math.round((approved / total) * 100) : 0;
+    const techLeadName = row.tech_lead_name ? String(row.tech_lead_name) : null;
+    return {
+      ...mapProject(row),
+      assignedAt: (row.assigned_at as Date | null) ?? null,
+      techLeadNames: techLeadName ? [techLeadName] : [],
+      totalAssignments: total,
+      approvedAssignments: approved,
+      completionPercent,
+    };
+  });
 }
 
 export async function getProjectById(
