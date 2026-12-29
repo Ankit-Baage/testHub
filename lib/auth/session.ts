@@ -2,6 +2,7 @@ import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "../../auth";
 import { authPaths, canManageTeamWork, isAdmin, isTechLead } from "../../config/auth";
+import { userMustChangePassword } from "./users";
 
 export type SessionUser = {
   id: string;
@@ -11,12 +12,15 @@ export type SessionUser = {
 };
 
 // For pages and server actions: redirects if not logged in
-export async function requireUser() {
+export async function requireUser(options: { allowPasswordChange?: boolean } = {}) {
   // Auth.js v5 uses crypto.getRandomValues() internally after reading cookies.
   // Calling io() keeps session checks request-time under Partial Prefetching.
   await io();
   const session = await auth();
   if (!session?.user) redirect(authPaths.login);
+  if (!options.allowPasswordChange && await userMustChangePassword(String(session.user.id))) {
+    redirect(authPaths.changePassword);
+  }
   return session.user as SessionUser;
 }
 

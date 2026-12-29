@@ -72,7 +72,7 @@ export function LoginForm() {
         <div className="mt-7 lg:mt-0">
           <div className="lg:hidden">
             <h1 className="text-2xl font-bold tracking-tight text-white">Welcome back</h1>
-            <p className="mt-1 text-sm text-white/75">Sign in to your Task Management Center workspace.</p>
+            <p className="mt-1 text-sm text-white/75">Sign in to your DevCrew workspace.</p>
             <Workstreams />
           </div>
           <div className="hidden lg:block">
@@ -155,4 +155,5 @@ export function LoginForm() {
     </div>
   );
 }
+
 

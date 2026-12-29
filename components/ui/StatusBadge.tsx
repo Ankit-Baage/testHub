@@ -50,6 +50,7 @@ const STATUS_TONES: Record<string, StatusTone> = {
 
   // Informational / draft / archived
   NOT_STARTED: "info",
+  ASSIGNED: "info",
   SUBMITTED: "info",
   DRAFT: "info",
   GENERATED: "info",

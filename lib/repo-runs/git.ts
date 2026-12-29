@@ -271,8 +271,8 @@ export function assertBranchAllowedForRole(branch: string, role: string): string
   if (!/^[A-Za-z0-9._\/-]+$/.test(name) || name.startsWith("-") || name.includes("..") || name.endsWith(".lock")) {
     throw new Error("Branch name is invalid.");
   }
-  if (role !== "admin" && isProtectedBranch(name)) {
-    throw new Error("Testers cannot run protected branches (main/master). Select another branch.");
+  if (role !== "admin" && role !== "tech_lead" && isProtectedBranch(name)) {
+    throw new Error("Only admins and Tech Leads can run protected branches (main/master).");
   }
   return name;
 }
@@ -290,7 +290,7 @@ export type SyncRepoResult = {
   action: "cloned" | "pulled";
   localPath: string;
   branch: string;
-  hasTasksFolder: boolean;
+  hasTestsFolder: boolean;
   repoHref: string;
 };
 
@@ -336,13 +336,13 @@ export async function syncProjectRepository(input: {
 
   const branchRes = await runGit(["-C", targetDir, "rev-parse", "--abbrev-ref", "HEAD"], 10_000);
   const branch = branchRes.code === 0 ? branchRes.stdout.trim() : "main";
-  const hasTasksFolder = fs.existsSync(path.join(targetDir, "tasks"));
+  const hasTestsFolder = fs.existsSync(path.join(targetDir, "tests"));
 
   return {
     action,
     localPath: targetDir,
     branch,
-    hasTasksFolder,
+    hasTestsFolder,
     repoHref,
   };
 }

@@ -9,7 +9,7 @@ import {
 import { Avatar } from "../../components/ui/Avatar";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { ActionForm } from "../../components/ui/ActionForm";
-import { assignUserToTechLeadAction, removeTeamMemberAction, setUserActiveAction } from "./actions";
+import { removeTeamMemberAction, setUserActiveAction } from "./actions";
 import { roleLabel } from "../../lib/auth/role-labels";
 
 export type TeamRow = {
@@ -19,12 +19,7 @@ export type TeamRow = {
   avatarUrl: string | null;
   designation: string;
   role: string;
-  teamLeadId: string | null;
-  teamLeadName: string | null;
-  techLeads: { id: string; name: string }[];
-  yearOfJoining: number | null;
   isActive: boolean;
-  lastLoginAt: string;
 };
 
 const helper = createUiColumnHelper<TeamRow>();
@@ -56,21 +51,9 @@ const columns: UiColumnDef<TeamRow>[] = [
     header: "Role",
     cell: (info) => <span className="text-muted">{roleLabel(info.getValue())}</span>,
   }),
-  helper.accessor("teamLeadName", {
-    header: "Tech Lead",
-    cell: (info) => <span className="text-muted">{info.getValue() || "Unassigned"}</span>,
-  }),
-  helper.accessor("yearOfJoining", {
-    header: "Joined",
-    cell: (info) => <span className="tabular-nums text-muted">{info.getValue() ?? "—"}</span>,
-  }),
   helper.accessor("isActive", {
     header: "Status",
     cell: (info) => <StatusBadge value={info.getValue() ? "ACTIVE" : "INACTIVE"} />,
-  }),
-  helper.accessor("lastLoginAt", {
-    header: "Last login",
-    cell: (info) => <span className="tabular-nums text-muted">{info.getValue()}</span>,
   }),
   helper.display({
     id: "reports",
@@ -89,22 +72,13 @@ const columns: UiColumnDef<TeamRow>[] = [
     cell: (info) => {
       const row = info.row.original;
       return (
-        <div className="flex flex-col items-start gap-2">
-          {row.role !== "tech_lead" && row.techLeads.length > 0 && (
-            <ActionForm action={assignUserToTechLeadAction} submitLabel="Save lead" size="sm" className="flex items-center gap-2">
-              <input type="hidden" name="userId" value={row.id} />
-              <select name="teamLeadId" defaultValue={row.teamLeadId ?? ""} aria-label={`Tech Lead for ${row.name}`} className="ui-input min-w-36 py-1 text-xs">
-                <option value="">Unassigned</option>
-                {row.techLeads.map((lead) => <option key={lead.id} value={lead.id}>{lead.name}</option>)}
-              </select>
-            </ActionForm>
-          )}
+        <div className="flex items-center justify-center gap-2">
           <ActionForm
             action={setUserActiveAction}
             submitLabel={row.isActive ? "Deactivate" : "Activate"}
             variant={row.isActive ? "danger" : "secondary"}
             size="sm"
-            className="inline-flex items-center gap-2"
+            className="shrink-0"
           >
             <input type="hidden" name="userId" value={row.id} />
             <input type="hidden" name="active" value={row.isActive ? "false" : "true"} />
@@ -114,6 +88,7 @@ const columns: UiColumnDef<TeamRow>[] = [
             submitLabel="Remove"
             variant="danger"
             size="sm"
+            className="shrink-0"
             confirmMessage={`Remove ${row.name} from the team? Their work history will be preserved.`}
           >
             <input type="hidden" name="userId" value={row.id} />
@@ -129,11 +104,12 @@ export function TeamTable({ rows }: { rows: TeamRow[] }) {
     <DataTable
       data={rows}
       columns={columns}
-      searchPlaceholder="Search members by name, email, role, or Tech Lead..."
+      searchPlaceholder="Search team members by name, email, or role..."
       emptyTitle="No team members yet"
       emptyDescription="Create a Tech Lead first, then add the members assigned to that team."
       caption="Team members"
       enableSearch={rows.length > 0}
+      className="[&_th:first-child]:!text-left [&_td:first-child]:!text-left"
     />
   );
 }

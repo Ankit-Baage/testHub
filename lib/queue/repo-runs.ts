@@ -33,7 +33,6 @@ export async function enqueueRepoRun(repoRunId: number): Promise<void> {
     "repo-run",
     { repoRunId },
     {
-      jobId: `repo-run-${repoRunId}`,
       removeOnComplete: 1000,
       removeOnFail: 1000,
     },

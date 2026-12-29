@@ -1,7 +1,8 @@
 import "server-only";
 
 import { pool } from "../db";
-import { assignmentCompletedStatus, type AssignmentStatus } from "./types";
+import { assignmentCompletedStatus, type AssignmentStatus, type ModuleAssignmentPhase, type ProjectPhase } from "./types";
+import { dateOnly } from "./date-only";
 
 export type ProjectAssignmentRow = {
   id: number;
@@ -10,6 +11,7 @@ export type ProjectAssignmentRow = {
   projectCode: string;
   projectSourceType: string | null;
   projectSourceLocation: string | null;
+  phase: ProjectPhase;
   assigneeId: string;
   assigneeName: string;
   assigneeEmail: string;
@@ -33,6 +35,7 @@ export type ModuleAssignmentRow = {
   moduleId: number;
   moduleName: string;
   moduleCode: string;
+  phase: ModuleAssignmentPhase;
   assigneeId: string;
   assigneeName: string;
   assigneeEmail: string;
@@ -96,7 +99,11 @@ export async function listOrganizationWorkItems(user: { id: string; role: string
          SELECT r.* FROM test_runs r WHERE r.assignment_id = ta.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1
        ) tr ON TRUE
       WHERE ta.is_active = TRUE
-        AND ($2 <> 'tech_lead' OR p.tech_lead_id = $1)
+        AND (
+          $2 = 'admin'
+          OR ($2 = 'tech_lead' AND p.tech_lead_id = $1)
+          OR ($2 NOT IN ('admin', 'tech_lead') AND ta.assignee_id = $1)
+        )
       ORDER BY CASE ta.status WHEN 'CHANGES_REQUESTED' THEN 1 WHEN 'IN_PROGRESS' THEN 2 WHEN 'NOT_STARTED' THEN 3
                WHEN 'SUBMITTED' THEN 4 WHEN 'UNDER_REVIEW' THEN 5 WHEN 'APPROVED' THEN 6 ELSE 7 END,
                ta.due_date ASC NULLS LAST, ta.updated_at DESC`,
@@ -108,7 +115,7 @@ export async function listOrganizationWorkItems(user: { id: string; role: string
     assigneeId: String(r.assignee_id), assigneeName: String(r.assignee_name),
     techLeadName: r.tech_lead_name ? String(r.tech_lead_name) : null,
     assignedByName: String(r.assigned_by_name),
-    status: r.status as AssignmentStatus, dueDate: r.due_date ? String(r.due_date).slice(0, 10) : null,
+    status: r.status as AssignmentStatus, dueDate: dateOnly(r.due_date),
     updatedAt: r.updated_at as Date, latestRunId: r.latest_run_id === null ? null : Number(r.latest_run_id),
     latestRunStatus: r.latest_run_status === null ? null : String(r.latest_run_status),
     latestBranch: String(r.latest_branch ?? ""), latestCommitSha: String(r.latest_commit_sha ?? ""),
@@ -129,13 +136,14 @@ function mapProjectAssignment(row: Record<string, unknown>): ProjectAssignmentRo
     projectCode: String(row.project_code),
     projectSourceType: row.project_source_type ? String(row.project_source_type) : null,
     projectSourceLocation: row.project_source_location ? String(row.project_source_location) : null,
+    phase: String(row.phase ?? "PLANNING") as ProjectPhase,
     assigneeId: String(row.assignee_id),
     assigneeName: String(row.assignee_name),
     assigneeEmail: String(row.assignee_email),
     assignedBy: String(row.assigned_by),
     assignedByName: String(row.assigned_by_name),
     status: row.status as AssignmentStatus,
-    dueDate: row.due_date ? String(row.due_date).slice(0, 10) : null,
+    dueDate: dateOnly(row.due_date),
     note: String(row.note ?? ""),
     isActive: Boolean(row.is_active),
     createdAt: row.created_at as Date,
@@ -154,13 +162,14 @@ function mapModuleAssignment(row: Record<string, unknown>): ModuleAssignmentRow 
     moduleId: Number(row.module_id),
     moduleName: String(row.module_name),
     moduleCode: String(row.module_code),
+    phase: String(row.phase ?? "TESTING") as ModuleAssignmentPhase,
     assigneeId: String(row.assignee_id),
     assigneeName: String(row.assignee_name),
     assigneeEmail: String(row.assignee_email),
     assignedBy: String(row.assigned_by),
     assignedByName: String(row.assigned_by_name),
     status: row.status as AssignmentStatus,
-    dueDate: row.due_date ? String(row.due_date).slice(0, 10) : null,
+    dueDate: dateOnly(row.due_date),
     note: String(row.note ?? ""),
     isActive: Boolean(row.is_active),
     createdAt: row.created_at as Date,
@@ -172,7 +181,7 @@ const projectAssignmentSelect = `
   SELECT pa.id, pa.project_id, p.name AS project_name, p.code AS project_code,
          p.source_type AS project_source_type, p.source_location AS project_source_location,
          pa.assignee_id, u.name AS assignee_name, u.email AS assignee_email,
-         pa.assigned_by, ab.name AS assigned_by_name,
+         pa.phase, pa.assigned_by, ab.name AS assigned_by_name,
          pa.status, pa.due_date, pa.note, pa.is_active, pa.created_at, pa.updated_at
     FROM project_assignments pa
     JOIN projects p ON p.id = pa.project_id
@@ -182,7 +191,7 @@ const projectAssignmentSelect = `
 const moduleAssignmentSelect = `
   SELECT ta.id, ta.project_id, p.name AS project_name, p.code AS project_code,
          p.source_type AS project_source_type, p.source_location AS project_source_location,
-         ta.module_id, m.name AS module_name, m.code AS module_code,
+         ta.module_id, m.name AS module_name, m.code AS module_code, ta.phase,
          ta.assignee_id, u.name AS assignee_name, u.email AS assignee_email,
          ta.assigned_by, ab.name AS assigned_by_name,
          ta.status, ta.due_date, ta.note, ta.is_active, ta.created_at, ta.updated_at
@@ -259,12 +268,13 @@ export async function upsertProjectAssignment(input: {
   status: AssignmentStatus;
   dueDate: string | null;
   note: string;
+  phase: ProjectPhase;
 }) {
   const result = await pool.query(
     `INSERT INTO project_assignments
-       (project_id, assignee_id, assigned_by, status, due_date, note, is_active)
-     VALUES ($1, $2, $3, $4, $5, $6, TRUE)
-     ON CONFLICT (project_id, assignee_id) WHERE is_active = TRUE
+       (project_id, assignee_id, assigned_by, status, due_date, note, is_active, phase)
+     VALUES ($1, $2, $3, $4, $5, $6, TRUE, $7)
+     ON CONFLICT (project_id, assignee_id, phase) WHERE is_active = TRUE
      DO UPDATE SET
        assigned_by = EXCLUDED.assigned_by,
        status = EXCLUDED.status,
@@ -279,6 +289,7 @@ export async function upsertProjectAssignment(input: {
       input.status,
       input.dueDate,
       input.note,
+      input.phase,
     ],
   );
   return Number(result.rows[0].id);
@@ -292,12 +303,13 @@ export async function upsertModuleAssignment(input: {
   status: AssignmentStatus;
   dueDate: string | null;
   note: string;
+  phase: ModuleAssignmentPhase;
 }) {
   const result = await pool.query(
     `INSERT INTO test_assignments
-       (scope, project_id, module_id, assignee_id, assigned_by, status, due_date, note, is_active)
-     VALUES ('MODULE', $1, $2, $3, $4, $5, $6, $7, TRUE)
-     ON CONFLICT (module_id, assignee_id) WHERE is_active = TRUE
+       (scope, project_id, module_id, assignee_id, assigned_by, status, due_date, note, is_active, phase)
+     VALUES ('MODULE', $1, $2, $3, $4, $5, $6, $7, TRUE, $8)
+     ON CONFLICT (module_id, assignee_id, phase) WHERE is_active = TRUE
      DO UPDATE SET
        assigned_by = EXCLUDED.assigned_by,
        status = EXCLUDED.status,
@@ -313,6 +325,7 @@ export async function upsertModuleAssignment(input: {
       input.status,
       input.dueDate,
       input.note,
+      input.phase,
     ],
   );
   return Number(result.rows[0].id);

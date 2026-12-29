@@ -6,7 +6,7 @@ import { PageHeader } from "../../../../components/ui/PageHeader";
 import { PageSkeleton } from "../../../../components/ui/PageSkeleton";
 import { StatusBadge } from "../../../../components/ui/StatusBadge";
 import { requireUser } from "../../../../lib/auth/session";
-import { isAdmin } from "../../../../config/auth";
+import { isAdmin, isTechLead } from "../../../../config/auth";
 import {
   getReportById,
   listReportVersions,
@@ -50,6 +50,7 @@ async function ReportDetailContent({ params, searchParams }: Props) {
   ]);
 
   const admin = isAdmin(user.role);
+  const canPublish = admin || isTechLead(user.role);
   const canReview = admin && report.status === "SUBMITTED" && selectedVersion?.id === report.latestVersionId;
   const canResubmit = report.authorId === user.id && (report.status === "DRAFT" || report.status === "CHANGES_REQUESTED");
 
@@ -79,7 +80,7 @@ async function ReportDetailContent({ params, searchParams }: Props) {
         icon={FileText}
       />
 
-      {admin && <section className="ui-card flex flex-wrap items-center justify-between gap-3 p-4">
+      {canPublish && <section className="ui-card flex flex-wrap items-center justify-between gap-3 p-4">
         <div>
           <h2 className="font-medium">Organization publication</h2>
           <p className="mt-1 text-sm text-muted">{report.isPublished ? "Published as an official report for all active organization members." : "Tester work is already shared with active organization members. Publish this report to mark it as an official report."}</p>

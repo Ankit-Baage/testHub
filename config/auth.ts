@@ -4,6 +4,7 @@ export const authPaths = {
   login: "/login",
   forgotPassword: "/forgot-password",
   resetPassword: "/reset-password",
+  changePassword: "/change-password",
   profile: "/profile",
   home: "/dashboard",
   leadHome: "/work",
@@ -43,6 +44,7 @@ export const publicPaths = [
   authPaths.login,
   authPaths.forgotPassword,
   authPaths.resetPassword,
+  authPaths.changePassword,
   "/api/auth", // Auth.js endpoints (prefix match)
   "/api/webhooks", // GitHub webhooks, verified by their own signature
 ] as const;

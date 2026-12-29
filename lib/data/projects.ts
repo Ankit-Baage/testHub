@@ -6,6 +6,7 @@ import { isAdmin } from "../../config/auth";
 import { isTechLead } from "../../config/auth";
 import { loadVisibleProjectIds } from "./access";
 import type { ProjectSourceType } from "../projects/source";
+import type { ModulePhase, ProjectPhase } from "./types";
 
 export type ProjectRow = {
   id: number;
@@ -13,6 +14,7 @@ export type ProjectRow = {
   code: string;
   description: string;
   status: string;
+  phase: ProjectPhase;
   isActive: boolean;
   sourceType: ProjectSourceType | null;
   sourceLocation: string | null;
@@ -22,14 +24,27 @@ export type ProjectRow = {
 
 export type ProjectOverviewRow = ProjectRow & {
   assignedAt: Date | null;
+  assignedMemberIds: string[];
+  assignedMemberNames: string[];
   techLeadNames: string[];
   totalAssignments: number;
   approvedAssignments: number;
   completionPercent: number;
 };
 
+export type ModuleRow = {
+  id: number;
+  projectId: number;
+  name: string;
+  code: string;
+  description: string;
+  phase: ModulePhase;
+  isActive: boolean;
+  createdAt: Date;
+};
+
 const PROJECT_COLUMNS = `p.id, p.name, p.code, p.description, p.status, p.is_active,
-  p.source_type, p.source_location, p.created_at, p.updated_at`;
+  p.source_type, p.source_location, p.phase, p.created_at, p.updated_at`;
 
 function mapProject(row: Record<string, unknown>): ProjectRow {
   return {
@@ -38,6 +53,7 @@ function mapProject(row: Record<string, unknown>): ProjectRow {
     code: String(row.code),
     description: String(row.description ?? ""),
     status: String(row.status),
+    phase: String(row.phase ?? "PLANNING") as ProjectPhase,
     isActive: Boolean(row.is_active),
     sourceType: (row.source_type as ProjectSourceType | null) ?? null,
     sourceLocation: row.source_location ? String(row.source_location) : null,
@@ -83,7 +99,9 @@ export async function listProjectOverviewsForUser(user: AccessUser): Promise<Pro
             lead.name AS tech_lead_name,
             COALESCE(stats.total_assignments, 0)::int AS total_assignments,
             COALESCE(stats.approved_assignments, 0)::int AS approved_assignments,
-            assign_dates.assigned_at
+            assign_dates.assigned_at,
+            COALESCE(assign_dates.assignee_ids, ARRAY[]::text[]) AS assigned_member_ids,
+            COALESCE(all_assignees.assignee_names, ARRAY[]::text[]) AS assigned_member_names
        FROM projects p
        LEFT JOIN users lead ON lead.id = p.tech_lead_id
        LEFT JOIN (
@@ -94,11 +112,30 @@ export async function listProjectOverviewsForUser(user: AccessUser): Promise<Pro
           GROUP BY ta.project_id
        ) stats ON stats.project_id = p.id
        LEFT JOIN (
-         SELECT project_id, MIN(created_at) AS assigned_at
-           FROM project_assignments
-          WHERE is_active = TRUE
-          GROUP BY project_id
+         SELECT pa.project_id, MIN(pa.created_at) AS assigned_at,
+                ARRAY_AGG(DISTINCT pa.assignee_id::text ORDER BY pa.assignee_id::text) AS assignee_ids
+           FROM project_assignments pa
+          WHERE pa.is_active = TRUE
+          GROUP BY pa.project_id
        ) assign_dates ON assign_dates.project_id = p.id
+       LEFT JOIN (
+         SELECT assigned.project_id,
+                ARRAY_AGG(DISTINCT assigned.assignee_name ORDER BY assigned.assignee_name) AS assignee_names
+           FROM (
+             SELECT pa.project_id, u.name AS assignee_name
+               FROM project_assignments pa JOIN users u ON u.id = pa.assignee_id
+              WHERE pa.is_active = TRUE
+             UNION ALL
+             SELECT ta.project_id, u.name AS assignee_name
+               FROM test_assignments ta JOIN users u ON u.id = ta.assignee_id
+              WHERE ta.is_active = TRUE
+             UNION ALL
+             SELECT qa.project_id, u.name AS assignee_name
+               FROM testing_assignments qa JOIN users u ON u.id = qa.tester_id
+              WHERE qa.is_active = TRUE
+           ) assigned
+          GROUP BY assigned.project_id
+       ) all_assignees ON all_assignees.project_id = p.id
        ${where}
       ORDER BY p.name ASC, p.id ASC`,
     params,
@@ -112,6 +149,8 @@ export async function listProjectOverviewsForUser(user: AccessUser): Promise<Pro
     return {
       ...mapProject(row),
       assignedAt: (row.assigned_at as Date | null) ?? null,
+      assignedMemberIds: Array.isArray(row.assigned_member_ids) ? row.assigned_member_ids.map(String) : [],
+      assignedMemberNames: Array.isArray(row.assigned_member_names) ? row.assigned_member_names.map(String) : [],
       techLeadNames: techLeadName ? [techLeadName] : [],
       totalAssignments: total,
       approvedAssignments: approved,
@@ -129,7 +168,7 @@ export async function getProjectById(
 
   const result = await pool.query(
     `SELECT id, name, code, description, status, is_active,
-            source_type, source_location, created_at, updated_at
+            source_type, source_location, phase, created_at, updated_at
        FROM projects
       WHERE id = $1 AND is_active = TRUE`,
     [projectId],
@@ -147,12 +186,13 @@ export async function createProject(input: {
   techLeadId?: number | null;
   sourceType?: ProjectSourceType | null;
   sourceLocation?: string | null;
+  phase?: ProjectPhase;
 }): Promise<ProjectRow> {
   const result = await pool.query(
-    `INSERT INTO projects (organization_id, name, code, description, created_by, tech_lead_id, source_type, source_location)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+    `INSERT INTO projects (organization_id, name, code, description, created_by, tech_lead_id, source_type, source_location, phase)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
      RETURNING id, name, code, description, status, is_active,
-               source_type, source_location, created_at, updated_at`,
+               source_type, source_location, phase, created_at, updated_at`,
     [
       input.organizationId,
       input.name,
@@ -162,6 +202,7 @@ export async function createProject(input: {
       input.techLeadId ?? null,
       input.sourceType ?? null,
       input.sourceLocation ?? null,
+      input.phase ?? "PLANNING",
     ],
   );
   return mapProject(result.rows[0]);
@@ -173,25 +214,27 @@ export async function updateProject(input: {
   code: string;
   description: string;
   status: string;
+  phase?: ProjectPhase;
   sourceType?: ProjectSourceType | null;
   sourceLocation?: string | null;
   updateSource?: boolean;
 }): Promise<ProjectRow | null> {
   const result = await pool.query(
     `UPDATE projects
-        SET name = $2, code = $3, description = $4, status = $5,
-            source_type = CASE WHEN $6 THEN $7 ELSE source_type END,
-            source_location = CASE WHEN $6 THEN $8 ELSE source_location END,
+        SET name = $2, code = $3, description = $4, status = $5, phase = $6,
+            source_type = CASE WHEN $7 THEN $8 ELSE source_type END,
+            source_location = CASE WHEN $7 THEN $9 ELSE source_location END,
             updated_at = now()
       WHERE id = $1 AND is_active = TRUE
       RETURNING id, name, code, description, status, is_active,
-                source_type, source_location, created_at, updated_at`,
+                source_type, source_location, phase, created_at, updated_at`,
     [
       input.projectId,
       input.name,
       input.code,
       input.description,
       input.status,
+      input.phase ?? "PLANNING",
       Boolean(input.updateSource),
       input.sourceType ?? null,
       input.sourceLocation ?? null,
@@ -249,6 +292,7 @@ export async function listModulesForUser(user: AccessUser, projectId: number) {
   const techLead = isTechLead(user.role);
   const params: unknown[] = [projectId];
   let access = "";
+  const activeOnly = admin || techLead ? "" : "AND m.is_active = TRUE";
   if (techLead) {
     params.push(user.id);
     access = `AND EXISTS (SELECT 1 FROM projects p WHERE p.id = m.project_id AND p.tech_lead_id = $2)`;
@@ -268,15 +312,25 @@ export async function listModulesForUser(user: AccessUser, projectId: number) {
              AND ta.assignee_id = $2
              AND ta.is_active = TRUE
         )
+        OR EXISTS (
+          SELECT 1 FROM testing_assignments qa
+           WHERE qa.project_id = m.project_id AND qa.scope = 'PROJECT'
+             AND qa.tester_id = $2 AND qa.is_active = TRUE
+        )
+        OR EXISTS (
+          SELECT 1 FROM testing_assignments qa
+           WHERE qa.module_id = m.id AND qa.project_id = m.project_id AND qa.scope = 'MODULE'
+             AND qa.tester_id = $2 AND qa.is_active = TRUE
+        )
       )`;
   }
 
   const result = await pool.query(
-    `SELECT m.id, m.project_id, m.name, m.code, m.description, m.is_active, m.created_at
+    `SELECT m.id, m.project_id, m.name, m.code, m.description, m.phase, m.is_active, m.created_at
        FROM modules m
-      WHERE m.project_id = $1 AND m.is_active = TRUE
+      WHERE m.project_id = $1 ${activeOnly}
       ${access}
-      ORDER BY m.name ASC, m.id ASC`,
+      ORDER BY m.created_at ASC, m.id ASC`,
     params,
   );
   return result.rows.map((row) => ({
@@ -285,6 +339,7 @@ export async function listModulesForUser(user: AccessUser, projectId: number) {
     name: String(row.name),
     code: String(row.code),
     description: String(row.description ?? ""),
+    phase: String(row.phase ?? "PLANNING") as ModulePhase,
     isActive: Boolean(row.is_active),
     createdAt: row.created_at as Date,
   }));
@@ -295,12 +350,13 @@ export async function createModule(input: {
   name: string;
   code: string;
   description: string;
+  phase?: ModulePhase;
 }) {
   const result = await pool.query(
-    `INSERT INTO modules (project_id, name, code, description)
-     VALUES ($1, $2, $3, $4)
-     RETURNING id, project_id, name, code, description, is_active, created_at`,
-    [input.projectId, input.name, input.code, input.description],
+    `INSERT INTO modules (project_id, name, code, description, phase)
+     VALUES ($1, $2, $3, $4, $5)
+     RETURNING id, project_id, name, code, description, phase, is_active, created_at`,
+    [input.projectId, input.name, input.code, input.description, input.phase ?? "PLANNING"],
   );
   const row = result.rows[0];
   return {
@@ -309,14 +365,43 @@ export async function createModule(input: {
     name: String(row.name),
     code: String(row.code),
     description: String(row.description ?? ""),
+    phase: String(row.phase ?? "PLANNING") as ModulePhase,
     isActive: Boolean(row.is_active),
     createdAt: row.created_at as Date,
   };
 }
 
+export async function updateModule(input: {
+  projectId: number;
+  moduleId: number;
+  name: string;
+  code: string;
+  description: string;
+  phase: ModulePhase;
+}) {
+  const result = await pool.query(
+    `UPDATE modules
+        SET name = $3, code = $4, description = $5, phase = $6, updated_at = now()
+      WHERE id = $1 AND project_id = $2 AND is_active = TRUE
+      RETURNING id, project_id, name, code, description, phase, is_active, created_at`,
+    [input.moduleId, input.projectId, input.name, input.code, input.description, input.phase],
+  );
+  const row = result.rows[0];
+  return row ? {
+    id: Number(row.id),
+    projectId: Number(row.project_id),
+    name: String(row.name),
+    code: String(row.code),
+    description: String(row.description ?? ""),
+    phase: String(row.phase ?? "PLANNING") as ModulePhase,
+    isActive: Boolean(row.is_active),
+    createdAt: row.created_at as Date,
+  } : null;
+}
+
 export async function getModuleById(moduleId: number) {
   const result = await pool.query(
-    `SELECT id, project_id, name, code, description, is_active, created_at
+    `SELECT id, project_id, name, code, description, phase, is_active, created_at
        FROM modules
       WHERE id = $1 AND is_active = TRUE`,
     [moduleId],
@@ -329,6 +414,7 @@ export async function getModuleById(moduleId: number) {
     name: String(row.name),
     code: String(row.code),
     description: String(row.description ?? ""),
+    phase: String(row.phase ?? "PLANNING") as ModulePhase,
     isActive: Boolean(row.is_active),
     createdAt: row.created_at as Date,
   };

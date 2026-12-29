@@ -1,5 +1,5 @@
 ﻿/**
- * Task Management Center run worker (separate process).
+ * DevCrew run worker (separate process).
  * - Pulls jobs from BullMQ/Redis
  * - Executes an allowlisted command configured on the run record
  * - Persists status/logs/artifacts in PostgreSQL
@@ -346,13 +346,43 @@ function gitAuthArgs(repoUrl) {
   return ["-c", `http.extraHeader=AUTHORIZATION: basic ${basic}`];
 }
 function gitEnv() {
-  return { ...process.env, GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "Never" };
+  const gitPath = resolveGitBinary();
+  const gitDirectory = path.dirname(gitPath);
+  return {
+    ...process.env,
+    PATH: `${gitDirectory}${path.delimiter}${process.env.PATH ?? ""}`,
+    GIT_TERMINAL_PROMPT: "0",
+    GCM_INTERACTIVE: "Never",
+  };
+}
+function resolveGitBinary() {
+  const configured = process.env.TESTHUB_GIT_BIN?.trim();
+  if (configured) return configured;
+  if (process.platform === "win32") {
+    const pathEntries = (process.env.PATH ?? "").split(path.delimiter).filter(Boolean);
+    const onPath = pathEntries
+      .map((directory) => path.join(directory, "git.exe"))
+      .find((candidate) => fs.existsSync(candidate));
+    if (onPath) return onPath;
+    const candidates = [
+      "C:\\Program Files\\Git\\cmd\\git.exe",
+      "C:\\Program Files\\Git\\bin\\git.exe",
+    ];
+    const installed = candidates.find((candidate) => fs.existsSync(candidate));
+    if (installed) return installed;
+  }
+  return "git";
 }
 function repoWorkspacePath(runId) {
   return path.resolve(process.cwd(), "data", "workspaces", "repo-runs", String(runId));
 }
 async function getRepoRun(runId) {
-  const r = await pool.query(`SELECT * FROM repo_test_runs WHERE id=$1`, [runId]);
+  const r = await pool.query(
+    `SELECT r.*, m.name AS module_name, m.code AS module_code
+       FROM repo_test_runs r LEFT JOIN modules m ON m.id=r.module_id AND m.project_id=r.project_id
+      WHERE r.id=$1`,
+    [runId],
+  );
   return r.rows[0] ?? null;
 }
 async function updateRepoRun(runId, fields) {
@@ -469,16 +499,37 @@ function planMinimumGate(files, scripts) {
   commands.push({ label: "Production dependency audit", command: "npm audit --omit=dev --audit-level=high" });
   return { commands };
 }
-function planRepoTest(scripts) {
+function findModuleTestTarget(workdir, moduleCode) {
+  const slug = String(moduleCode ?? "").trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
+  if (!slug) return null;
+  const extensions = ["ts", "tsx", "js", "jsx"];
+  const candidates = [
+    `tests/${slug}`,
+    ...extensions.flatMap((extension) => [`tests/${slug}.test.${extension}`, `tests/${slug}.spec.${extension}`, `tests/${slug}.${extension}`]),
+    `src/tests/${slug}`,
+    ...extensions.flatMap((extension) => [`src/tests/${slug}.test.${extension}`, `src/tests/${slug}.spec.${extension}`, `src/tests/${slug}.${extension}`]),
+  ];
+  return candidates.find((candidate) => fs.existsSync(path.join(workdir, candidate))) ?? null;
+}
+function planRepoTest(scripts, moduleCode = "", workdir = "") {
   const test = scripts.test;
   if (typeof test === "string" && test.trim()) {
     const normalized = test.trim().toLowerCase();
     if (normalized.includes("no test specified") && normalized.includes("exit 1")) return { command: null, skipReason: "No test found" };
+    let target = "";
+    if (moduleCode) {
+      target = findModuleTestTarget(workdir, moduleCode) ?? "";
+      if (!target) {
+        const slug = String(moduleCode).trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-");
+        return { command: null, skipReason: `No ${moduleCode} test found. Add a test file or folder under tests/${slug}.` };
+      }
+    }
     const isCreateReactApp = normalized.includes("react-scripts test");
+    const targetArg = target ? ` ${target}` : "";
     return {
       command: {
-        label: isCreateReactApp ? "npm test (CI, no watch)" : "npm test",
-        command: isCreateReactApp ? "npm run test -- --watchAll=false" : "npm run test",
+        label: moduleCode ? `Module ${moduleCode} tests` : isCreateReactApp ? "npm test (CI, no watch)" : "npm test",
+        command: isCreateReactApp ? `npm run test -- --watchAll=false${targetArg}` : `npm run test${target ? ` -- ${target}` : ""}`,
         env: { CI: "true" },
       },
     };
@@ -703,7 +754,7 @@ async function executeRepoRun(repoRunId) {
     } else {
       const args = [...gitAuthArgs(run.repo_url), "clone", "--depth", "1", "--single-branch", "--branch", String(run.branch), String(run.repo_url), "."];
       const display = `git clone --depth 1 --single-branch --branch ${run.branch} ${run.repo_url_display} .`;
-      const r = await runStepCommand("clone", "git", args, { cwd: workspace, env: gitEnv(), displayCommand: display });
+      const r = await runStepCommand("clone", resolveGitBinary(), args, { cwd: workspace, env: gitEnv(), displayCommand: display });
       if (r.cancelled || await isRepoRunCancelled(repoRunId)) {
         await finishStep("clone", "CANCELLED", "Clone cancelled.");
         for (const k of ["install","minimum_gate","repo_tests"]) await skipStep(k, "Skipped because run was cancelled.");
@@ -801,9 +852,13 @@ async function executeRepoRun(repoRunId) {
       await finalize("CANCELLED", totalExceeded() ? "Run timed out (30 min limit)." : "Run cancelled by user.");
       return;
     }
-    const testPlan = planRepoTest(scripts);
+    const testPlan = planRepoTest(scripts, String(run.module_code ?? ""), workdir);
     if (!testPlan.command) {
       await skipStep("repo_tests", testPlan.skipReason || "No test found");
+      if (run.module_code) {
+        await finalize("FAILED", `Module ${run.module_code} tests were not run.`, testPlan.skipReason || "No module tests found.");
+        return;
+      }
       await finalize("COMPLETED", "Minimum gate passed. No test found in repository.");
       return;
     }
@@ -815,14 +870,16 @@ async function executeRepoRun(repoRunId) {
         return;
       }
       if (r.timedOut || r.code !== 0) {
-        await finishStep("repo_tests", "FAILED", r.timedOut ? "Repository tests timed out (15 min limit)." : `Repository tests failed (exit code ${r.code}).`);
-        await finalize("FAILED", "Repository tests failed.", `exit code ${r.code}`);
+        const suiteLabel = run.module_code ? `Module ${run.module_code} tests` : "Repository tests";
+        await finishStep("repo_tests", "FAILED", r.timedOut ? `${suiteLabel} timed out (15 min limit).` : `${suiteLabel} failed (exit code ${r.code}).`);
+        await finalize("FAILED", `${suiteLabel} failed.`, `exit code ${r.code}`);
         return;
       }
-      await finishStep("repo_tests", "PASSED", "Repository tests passed.");
+      const suiteLabel = run.module_code ? `Module ${run.module_code} tests` : "Repository tests";
+      await finishStep("repo_tests", "PASSED", `${suiteLabel} passed.`);
     }
 
-    await finalize("COMPLETED", "Minimum gate and repository tests passed.");
+    await finalize("COMPLETED", run.module_code ? `Minimum gate and module ${run.module_code} tests passed.` : "Minimum gate and repository tests passed.");
   } catch (error) {
     const detail = sanitizeSecretText(error instanceof Error ? error.message : String(error));
     appendCombined(`\n[worker] Fatal error: ${detail}\n`);
@@ -916,4 +973,5 @@ async function shutdown() {
 
 process.on("SIGINT", () => { void shutdown(); });
 process.on("SIGTERM", () => { void shutdown(); });
+
 

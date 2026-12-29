@@ -1,6 +1,7 @@
 import "server-only";
 
 import { pool } from "../db";
+import { dateOnly } from "./date-only";
 import type { AccessUser } from "../auth/permissions";
 import { isAdmin } from "../../config/auth";
 
@@ -103,7 +104,7 @@ function mapVersion(row: Record<string, unknown>): ReportVersionRow {
     recommendation: String(row.recommendation ?? ""),
     environmentName: String(row.environment_name ?? ""),
     buildVersion: String(row.build_version ?? ""),
-    testingDate: row.testing_date ? String(row.testing_date).slice(0, 10) : null,
+    testingDate: dateOnly(row.testing_date),
     sourceScope: row.source_scope as ReportSourceScope,
     totalPassed: Number(row.total_passed ?? 0),
     totalFailed: Number(row.total_failed ?? 0),

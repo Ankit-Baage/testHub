@@ -37,10 +37,10 @@ export type TeamDashboardRow = {
   members: TeamDashboardMember[];
 };
 
-function progressStatus(total: number, approved: number): "COMPLETED" | "IN_PROGRESS" | "NOT_STARTED" {
+function progressStatus(total: number, approved: number, started: number): "COMPLETED" | "IN_PROGRESS" | "NOT_STARTED" {
   if (total <= 0) return "NOT_STARTED";
   if (approved >= total) return "COMPLETED";
-  if (approved > 0) return "IN_PROGRESS";
+  if (approved > 0 || started > 0) return "IN_PROGRESS";
   return "NOT_STARTED";
 }
 
@@ -63,13 +63,15 @@ export async function getDashboardProjects(user: AccessUser): Promise<ProjectDas
             lead.name AS tech_lead_name,
             COALESCE(stats.total_assignments, 0)::int AS total_assignments,
             COALESCE(stats.approved_assignments, 0)::int AS approved_assignments,
+            COALESCE(stats.started_assignments, 0)::int AS started_assignments,
             assign_dates.assigned_at
        FROM projects p
        LEFT JOIN users lead ON lead.id = p.tech_lead_id
        LEFT JOIN (
          SELECT ta.project_id,
                 COUNT(*) FILTER (WHERE ta.is_active = TRUE)::int AS total_assignments,
-                COUNT(*) FILTER (WHERE ta.is_active = TRUE AND ta.status = 'APPROVED')::int AS approved_assignments
+                COUNT(*) FILTER (WHERE ta.is_active = TRUE AND ta.status = 'APPROVED')::int AS approved_assignments,
+                COUNT(*) FILTER (WHERE ta.is_active = TRUE AND ta.status <> 'NOT_STARTED')::int AS started_assignments
            FROM test_assignments ta
           GROUP BY ta.project_id
        ) stats ON stats.project_id = p.id
@@ -87,8 +89,9 @@ export async function getDashboardProjects(user: AccessUser): Promise<ProjectDas
   return result.rows.map((row) => {
     const total = Number(row.total_assignments ?? 0);
     const approved = Number(row.approved_assignments ?? 0);
+    const started = Number(row.started_assignments ?? 0);
     const completionPercent = total > 0 ? Math.round((approved / total) * 100) : 0;
-    const pStatus = progressStatus(total, approved);
+    const pStatus = progressStatus(total, approved, started);
     const techLeadName = row.tech_lead_name ? String(row.tech_lead_name) : null;
     return {
       id: Number(row.id),

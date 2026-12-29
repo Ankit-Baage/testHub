@@ -50,7 +50,7 @@ async function main() {
       console.log(`Applied db/migrations/${file}`);
     }
 
-    const organizationName = process.env.TESTHUB_ORGANIZATION_NAME?.trim() || "Task Management Center Team";
+    const organizationName = process.env.TESTHUB_ORGANIZATION_NAME?.trim() || "DevCrew Team";
     const organizationSlug = process.env.TESTHUB_ORGANIZATION_SLUG?.trim() || "testhub-team";
     await pool.query(
       `INSERT INTO organizations (name, slug, is_active)
@@ -68,4 +68,5 @@ main().catch((error) => {
   console.error("Cloud migration failed:", error.message);
   process.exitCode = 1;
 });
+
 

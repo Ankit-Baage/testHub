@@ -90,7 +90,7 @@ export function RepoRunForm({ localRootsEnabled = false }: { localRootsEnabled?:
         setSelectedBranch(firstSelectable?.name ?? data.defaultBranch ?? "");
         setBranchInfo(
           `${data.branches.length} branch(es) found. Default branch: ${data.defaultBranch || "unknown"}.` +
-            (data.role !== "admin" ? " Protected branches (main/master) are admin-only." : ""),
+            (data.role !== "admin" && data.role !== "tech_lead" ? " Protected branches (main/master) are lead/admin-only." : ""),
         );
       } catch (error) {
         setBranchError(error instanceof Error ? error.message : "Could not load branches.");
@@ -154,7 +154,7 @@ export function RepoRunForm({ localRootsEnabled = false }: { localRootsEnabled?:
         <div>
           <h2 className="text-base font-semibold text-ink">Run tests</h2>
           <p className="mt-1 text-sm text-muted">
-            Run the Task Management Center minimum gate and the projectâ€™s own tests from a trusted Git URL or an allowed local folder.
+            Run the DevCrew minimum gate and the projectâ€™s own tests from a trusted Git URL or an allowed local folder.
           </p>
         </div>
         <span className="ui-badge ui-badge-info">Trusted sources</span>
@@ -251,9 +251,9 @@ export function RepoRunForm({ localRootsEnabled = false }: { localRootsEnabled?:
                     label: b.name + (b.isDefault ? " (default)" : "") + (b.protected ? " (protected)" : "") + (!b.selectable ? " ? admin only" : ""),
                     disabled: !b.selectable,
                   }))}
-                  hint={role === "admin"
-                    ? "Admin can run any branch, including main/master."
-                    : "Testers can run non-protected branches. Main/master are admin-only."}
+                  hint={role === "admin" || role === "tech_lead"
+                    ? "Admins and Tech Leads can run any branch, including main/master."
+                    : "Team members can run non-protected branches. Main/master are lead/admin-only."}
                 />
               </fieldset>
 
@@ -399,4 +399,5 @@ function SubmitRow({ canStart, pending, message }: { canStart: boolean; pending:
     </>
   );
 }
+
 

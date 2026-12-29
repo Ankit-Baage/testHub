@@ -7,6 +7,7 @@ export type AuthUser = {
   name: string;
   role: Role;
   passwordHash: string | null;
+  mustChangePassword: boolean;
   avatarPath: string | null;
   designation: string;
   yearOfJoining: number | null;
@@ -38,7 +39,7 @@ export async function findActiveUserByEmail(
   if (!normalized) return null;
 
   const result = await pool.query(
-    `SELECT id, email, name, role, password_hash, avatar_path, designation, year_of_joining
+    `SELECT id, email, name, role, password_hash, must_change_password, avatar_path, designation, year_of_joining
        FROM users
       WHERE lower(email) = $1 AND is_active = true`,
     [normalized],
@@ -53,6 +54,7 @@ export async function findActiveUserByEmail(
     name: String(row.name),
     role: row.role as Role,
     passwordHash: row.password_hash ? String(row.password_hash) : null,
+    mustChangePassword: Boolean(row.must_change_password),
     avatarPath: row.avatar_path ? String(row.avatar_path) : null,
     designation: String(row.designation ?? ""),
     yearOfJoining: row.year_of_joining === null || row.year_of_joining === undefined
@@ -149,10 +151,19 @@ export async function updateUserPasswordHash(userId: string, passwordHash: strin
   await pool.query(
     `UPDATE users
         SET password_hash = $2,
+            must_change_password = FALSE,
             updated_at = now()
       WHERE id = $1`,
     [userId, passwordHash],
   );
+}
+
+export async function userMustChangePassword(userId: string): Promise<boolean> {
+  const result = await pool.query(
+    "SELECT must_change_password FROM users WHERE id = $1 AND is_active = TRUE AND removed_at IS NULL",
+    [userId],
+  );
+  return Boolean(result.rows[0]?.must_change_password);
 }
 
 export async function touchLastLogin(userId: string) {

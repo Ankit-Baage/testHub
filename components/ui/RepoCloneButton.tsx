@@ -7,7 +7,7 @@ type SyncResponse = {
   action: "cloned" | "pulled";
   localPath: string;
   branch: string;
-  hasTasksFolder: boolean;
+  hasTestsFolder: boolean;
   repoHref: string;
 };
 
@@ -15,24 +15,17 @@ type Props = {
   projectId: number;
   repoUrl: string;
   sourceHref?: string | null;
-  moduleCode?: string | null;
   compact?: boolean;
 };
 
 export function RepoCloneButton({
   projectId,
-  repoUrl,
   sourceHref,
-  moduleCode,
   compact = false,
 }: Props) {
   const [loading, setLoading] = useState(false);
   const [result, setResult] = useState<SyncResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
-
-  const suggestedBranch = moduleCode
-    ? `qa/tests/${moduleCode.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-")}`
-    : "qa/tests/<module>";
 
   async function handleSync() {
     setLoading(true);
@@ -66,7 +59,7 @@ export function RepoCloneButton({
               ? "inline-flex items-center gap-1.5 rounded-lg border border-brand/25 bg-brand-soft px-2.5 py-1 text-xs font-semibold text-brand transition hover:bg-brand hover:text-white disabled:opacity-60"
               : "ui-btn-secondary inline-flex items-center gap-2 text-xs"
           }
-          title="Clone this repository locally, or pull latest changes if already cloned"
+          title="Clone into the DevCrew app workspace, or pull the latest changes if already cloned"
         >
           {loading ? (
             <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
@@ -79,10 +72,10 @@ export function RepoCloneButton({
             {loading
               ? "Cloning / pulling..."
               : result
-                ? "Pull latest"
+                ? "Pull latest changes"
                 : compact
                   ? "Clone / Pull repo"
-                  : repoUrl}
+                  : "Clone this project"}
           </span>
         </button>
 
@@ -120,15 +113,10 @@ export function RepoCloneButton({
               Current branch: <code className="font-mono font-semibold">{result.branch}</code>
             </span>
             <span>
-              {result.hasTasksFolder
-                ? "tasks/ folder detected"
-                : "Create a tasks/ folder for your test files"}
+              {result.hasTestsFolder ? "tests/ folder detected" : "No tests/ folder on this cloned branch yet"}
             </span>
           </div>
-          <p className="mt-1 text-[11px] text-emerald-800">
-            Write your tests in <code className="font-mono font-semibold">tasks/</code> and push on branch{" "}
-            <code className="font-mono font-semibold">{suggestedBranch}</code>.
-          </p>
+          <p className="mt-1 text-[11px] text-emerald-800">Prepare the shared <code className="font-mono font-semibold">qa/tests</code> branch, then write module tests under <code className="font-mono font-semibold">tests/&lt;module&gt;/</code>.</p>
         </div>
       )}
     </div>

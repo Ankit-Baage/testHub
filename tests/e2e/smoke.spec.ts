@@ -8,13 +8,13 @@ const pages = [
   {
     path: "/login",
     heading: "Welcome back",
-    title: /Sign In .*Task Management Center/i,
+    title: /Sign In .*DevCrew/i,
     action: { role: "button" as const, name: "Sign in" },
   },
   {
     path: "/forgot-password",
     heading: "Forgot your password?",
-    title: /Forgot Password .*Task Management Center/i,
+    title: /Forgot Password .*DevCrew/i,
     action: { role: "button" as const, name: "Send reset link" },
   },
 ];
@@ -55,4 +55,5 @@ test("smoke: root redirects to login when unauthenticated", async ({ page }) => 
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
 });
+
 

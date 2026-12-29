@@ -10,6 +10,10 @@ import { StatusBadge } from "../../components/ui/StatusBadge";
 
 export type RepoRunRow = {
   id: number;
+  projectName: string | null;
+  projectCode: string | null;
+  moduleName: string | null;
+  moduleCode: string | null;
   sourceType: string;
   repoUrlDisplay: string;
   branch: string;
@@ -28,6 +32,26 @@ const columns: UiColumnDef<RepoRunRow>[] = [
       <Link href={`/repo-runs/${info.getValue()}`} className="ui-link font-mono">
         #{info.getValue()}
       </Link>
+    ),
+  }),
+  helper.accessor("projectName", {
+    header: "Project",
+    enableSorting: false,
+    cell: (info) => (
+      <div className="min-w-32 text-left">
+        <div className="font-semibold text-ink">{info.getValue() ?? "Local run"}</div>
+        <div className="mt-0.5 font-mono text-[11px] text-muted">{info.row.original.projectCode ?? "—"}</div>
+      </div>
+    ),
+  }),
+  helper.accessor("moduleName", {
+    header: "Module",
+    enableSorting: false,
+    cell: (info) => (
+      <div className="min-w-28 text-left">
+        <div className="font-semibold text-ink">{info.getValue() ?? "Whole project"}</div>
+        <div className="mt-0.5 font-mono text-[11px] text-muted">{info.row.original.moduleCode ?? "—"}</div>
+      </div>
     ),
   }),
   helper.accessor("repoUrlDisplay", {
@@ -76,12 +100,14 @@ export function RepoRunsTable({ runs }: { runs: RepoRunRow[] }) {
       data={runs}
       columns={columns}
       getRowId={(row) => String(row.id)}
+      getRowHref={(row) => `/repo-runs/${row.id}`}
       searchPlaceholder="Search runs by source, branch, status, or requester..."
       emptyTitle="No repository runs yet"
-      emptyDescription="Start a run above to execute the Task Management Center gate or a project's own tests."
+      emptyDescription="Start a run above to execute the DevCrew gate or a project's own tests."
       caption="Repository test runs"
       enableSearch={runs.length > 0}
     />
   );
 }
+
 

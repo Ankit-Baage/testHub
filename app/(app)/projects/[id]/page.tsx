@@ -6,55 +6,120 @@ import { PageHeader } from "../../../../components/ui/PageHeader";
 import { ConnectivityFallback } from "../../../../components/ui/ConnectivityFallback";
 import { Collapsible } from "../../../../components/ui/Collapsible";
 import { StatusBadge } from "../../../../components/ui/StatusBadge";
+import { listModuleChangeHistory, listProjectChangeHistory, type ProjectChangeHistoryRow } from "../../../../lib/data/activity";
 import { requireUser } from "../../../../lib/auth/session";
-import { isAdmin, isTechLead } from "../../../../config/auth";
-import { getProjectById, listEnvironments, listModulesForUser } from "../../../../lib/data/projects";
-import { listProjectAssignmentsForProject, listModuleAssignmentsForProject } from "../../../../lib/data/assignments";
+import { isAdmin, isTechLead, roles } from "../../../../config/auth";
+import { getProjectById, listModulesForUser } from "../../../../lib/data/projects";
+import { listProjectAssignmentsForProject, listModuleAssignmentsForProject, listModuleAssignmentsForUser } from "../../../../lib/data/assignments";
 import { listAssignableTeamMembers } from "../../../../lib/data/team";
-import { listTestCasesForUser } from "../../../../lib/data/test-cases";
-import { listRunsForUser } from "../../../../lib/data/runs";
 import { listRepoRunsForProject, listRepoRunSteps } from "../../../../lib/data/repo-runs";
 import { listRunReportFiles } from "../../../../lib/data/run-reports";
-import { getAllowedRunCommands } from "../../../../lib/queue/runs";
-import { assignmentStatuses, formatStatus } from "../../../../lib/data/types";
+import { formatStatus, moduleAssignmentPhaseLabels, modulePhaseLabels, projectPhaseLabels } from "../../../../lib/data/types";
 import { ActionForm } from "../../../../components/ui/ActionForm";
-import { AssignmentStatusModal } from "../../../../components/ui/AssignmentStatusModal";
 import { RepoCloneButton } from "../../../../components/ui/RepoCloneButton";
-import { SelectField } from "../../../../components/ui/SelectField";
-import { TextAreaField } from "../../../../components/ui/TextAreaField";
+import { ProjectEditModal } from "../../../../modules/lead/projects/ProjectEditModal";
+import { ModuleCreateModal } from "../../../../modules/lead/projects/ModuleCreateModal";
+import { ModuleEditModal } from "../../../../modules/lead/projects/ModuleEditModal";
+import { ModuleAssignModal } from "../../../../modules/lead/projects/ModuleAssignModal";
 import { projectSourceHref } from "../../../../lib/projects/source";
 import { formatDurationMs } from "../../../../lib/repo-runs/plan";
 import { startRepoRunAction } from "../../../../features/repo-runs/actions";
-import {
-  createEnvironmentAction,
-  createModuleAction,
-  updateProjectAction,
-} from "../../../../features/projects/actions";
-import {
-  assignModuleAction,
-  assignProjectAction,
-  removeModuleAssignmentAction,
-  removeProjectAssignmentAction,
-  updateModuleAssignmentStatusAction,
-  updateProjectAssignmentStatusAction,
-} from "../../../../features/assignments/actions";
-import { createTestCaseAction } from "../../../../features/test-cases/actions";
-import { createRunAction } from "../../../../features/runs/actions";
-import {
-  listQualityGatePolicies,
-  evaluateProjectQualityGates,
-  qualityGateTypeLabel,
-  qualityGatePolicyTypes,
-} from "../../../../lib/data/quality-gates";
-import {
-  createQualityGatePolicyAction,
-  deleteQualityGatePolicyAction,
-  toggleQualityGatePolicyAction,
-} from "../../../../features/quality-gates/actions";
+import { PrepareQaBranchButton } from "../../../../features/repo-runs/PrepareQaBranchButton";
+import { listPublishedTestingReportsForUser, listTestingAssignmentsForUser } from "../../../../lib/data/testing-assignments";
+import { TestingReportsPanel } from "../../../../features/testing-assignments/TestingReportsPanel";
+import { TestingAssignmentCreateModal } from "../../../../features/testing-assignments/TestingAssignmentCreateModal";
 
 export const metadata = { title: "Project — DevCrew" };
 
 type Props = { params: Promise<{ id: string }> };
+
+const historyActionLabels: Record<string, string> = {
+  "project.created": "Project created",
+  "project.updated": "Project updated",
+  "project_assignment.saved": "Project assigned",
+  "project_assignment.status_changed": "Project assignment updated",
+  "project_assignment.removed": "Project assignment removed",
+  "module.created": "Module created",
+  "module.updated": "Module updated",
+  "module_assignment.saved": "Module assigned",
+  "module_assignment.status_changed": "Module assignment updated",
+  "module_assignment.removed": "Module assignment removed",
+  "testing_assignment.created": "Testing assigned",
+  "testing_assignment.started": "Testing started",
+  "testing_assignment.submitted": "Testing report submitted",
+  "testing_assignment.approved": "Testing approved",
+  "testing_assignment.changes_requested": "Changes requested",
+};
+
+function historyDetails(entry: ProjectChangeHistoryRow): string {
+  const details = entry.details;
+  const changes = details.changes;
+  if (changes && typeof changes === "object") {
+    return Object.entries(changes as Record<string, { from?: unknown; to?: unknown }>).map(([field, change]) => {
+      const label = field === "description" ? "Description" : field === "phase" ? "Phase" : field === "status" ? "Status" : field === "name" ? "Name" : field === "code" ? "Code" : field;
+      if (field === "description") return `${label} changed`;
+      const from = String(change.from ?? "").replaceAll("_", " ");
+      const to = String(change.to ?? "").replaceAll("_", " ");
+      return `${label}: ${from} → ${to}`;
+    }).join(" · ");
+  }
+  if (entry.action === "project.created") return `${String(details.code ?? "")} · ${modulePhaseLabels[String(details.phase ?? "PLANNING")] ?? String(details.phase ?? "Planning")}`;
+  if (entry.action === "project_assignment.saved") return `${String(details.assigneeName ?? "Team member")} · ${modulePhaseLabels[String(details.phase ?? "")] ?? String(details.phase ?? "")} · ${formatStatus(String(details.status ?? "NOT_STARTED"))}`;
+  if (entry.action === "project_assignment.status_changed") return `${String(details.assigneeName ?? "Team member")} · ${formatStatus(String(details.previousStatus ?? ""))} → ${formatStatus(String(details.status ?? ""))}`;
+  if (entry.action === "project_assignment.removed") return `${String(details.assigneeName ?? "Team member")} unassigned`;
+  if (entry.action === "module.created") return `${String(details.code ?? "")} · ${modulePhaseLabels[String(details.phase ?? "PLANNING")] ?? String(details.phase ?? "Planning")}`;
+  if (entry.action === "module_assignment.saved") return `${String(details.assigneeName ?? "Team member")} · ${moduleAssignmentPhaseLabels[String(details.phase ?? "TESTING") as keyof typeof moduleAssignmentPhaseLabels]} · ${formatStatus(String(details.status ?? "NOT_STARTED"))}`;
+  if (entry.action === "module_assignment.status_changed") return `${String(details.assigneeName ?? "Team member")} · ${formatStatus(String(details.previousStatus ?? ""))} → ${formatStatus(String(details.status ?? ""))}`;
+  if (entry.action === "module_assignment.removed") return `${String(details.assigneeName ?? "Team member")} unassigned`;
+  if (entry.action === "testing_assignment.created") {
+    const types = Array.isArray(details.testTypes) ? details.testTypes.map((type) => formatStatus(String(type))).join(", ") : "Testing";
+    return `${String(details.testerName ?? "Tester")} · ${types} · ${String(details.scope ?? "").toLowerCase()} scope`;
+  }
+  if (entry.action === "testing_assignment.started") return `${String(details.scope ?? "").toLowerCase()} testing started`;
+  if (entry.action === "testing_assignment.submitted") return `Report submitted${details.branch ? ` · ${String(details.branch)}` : ""}`;
+  if (entry.action === "testing_assignment.approved") return String(details.note || "Testing work approved");
+  if (entry.action === "testing_assignment.changes_requested") return String(details.note ?? "Changes requested");
+  return "Details recorded";
+}
+
+function historyTime(value: Date): string {
+  return value.toISOString().slice(0, 16).replace("T", " ");
+}
+
+function ChangeHistoryPanel({ title, rows, moduleNames }: { title: string; rows: ProjectChangeHistoryRow[]; moduleNames?: Map<number, string> }) {
+  return <section className="ui-card overflow-hidden">
+    <header className="border-b border-line px-4 py-4 sm:px-5">
+      <h2 className="text-base font-bold text-ink">{title}</h2>
+      <p className="mt-1 text-sm text-muted">A history of changes and assignments on this project.</p>
+    </header>
+    {rows.length === 0 ? <p className="p-5 text-sm text-muted">No changes recorded yet.</p> : <>
+      <div className="hidden overflow-x-auto md:block">
+        <table className="ui-table">
+          <thead className="text-muted"><tr>{moduleNames && <th className="py-3 pl-4 pr-4 text-left">Module</th>}<th className={`py-3 pr-4 text-left ${moduleNames ? "" : "pl-4"}`}>When</th><th className="py-3 pr-4 text-left">Change</th><th className="py-3 pr-4 text-left">Details</th><th className="py-3 pr-4 text-left">Changed by</th></tr></thead>
+          <tbody>{rows.map((entry) => {
+            const moduleName = moduleNames && (String(entry.details.moduleName ?? entry.details.name ?? "") || (entry.entityId ? moduleNames.get(entry.entityId) : "") || "Module");
+            return <tr key={entry.id} className="border-t align-top">
+              {moduleNames && <td className="py-3 pl-4 pr-4 text-sm font-medium text-ink">{moduleName}</td>}
+              <td className={`whitespace-nowrap py-3 pr-4 text-xs text-muted ${moduleNames ? "" : "pl-4"}`}>{historyTime(entry.createdAt)}</td>
+              <td className="py-3 pr-4 text-sm font-semibold text-ink">{historyActionLabels[entry.action] ?? formatStatus(entry.action)}</td>
+              <td className="max-w-sm py-3 pr-4 text-sm text-muted">{historyDetails(entry)}</td>
+              <td className="whitespace-nowrap py-3 pr-4 text-sm text-ink">{entry.actorName}</td>
+            </tr>;
+          })}</tbody>
+        </table>
+      </div>
+      <div className="grid gap-3 p-3 md:hidden">{rows.map((entry) => {
+        const moduleName = moduleNames && (String(entry.details.moduleName ?? entry.details.name ?? "") || (entry.entityId ? moduleNames.get(entry.entityId) : "") || "Module");
+        return <article key={entry.id} className="rounded-2xl border border-line bg-surface p-4">
+          <div className="flex items-start justify-between gap-3"><h3 className="text-sm font-semibold text-ink">{historyActionLabels[entry.action] ?? formatStatus(entry.action)}</h3><time className="shrink-0 text-[11px] text-muted">{historyTime(entry.createdAt)}</time></div>
+          {moduleName && <p className="mt-1 text-xs font-medium text-brand">{moduleName}</p>}
+          <p className="mt-2 text-sm text-muted">{historyDetails(entry)}</p>
+          <p className="mt-3 border-t border-line pt-2 text-xs text-muted">Changed by <span className="font-semibold text-ink">{entry.actorName}</span></p>
+        </article>;
+      })}</div>
+    </>}
+  </section>;
+}
 
 async function ProjectDetailContent({ params }: Props) {
   const { id } = await params;
@@ -68,19 +133,19 @@ async function ProjectDetailContent({ params }: Props) {
   const project = await getProjectById(user, projectId);
   if (!project) notFound();
 
-  const [environments, modules, projectAssignments, moduleAssignments, teamMembers, testCases, runs, repoRuns, gatePolicies, gateEvaluations] = await Promise.all([
-    listEnvironments(projectId),
+  const [modules, projectAssignments, moduleAssignments, teamMembers, testingAssignments, publishedTestingReports, repoRuns] = await Promise.all([
     listModulesForUser(user, projectId),
     canViewAssignments ? listProjectAssignmentsForProject(projectId) : Promise.resolve([]),
-    canViewAssignments ? listModuleAssignmentsForProject(projectId) : Promise.resolve([]),
+    canViewAssignments ? listModuleAssignmentsForProject(projectId) : listModuleAssignmentsForUser(Number(user.id)).then((rows) => rows.filter((row) => row.projectId === projectId)),
     canAssign ? listAssignableTeamMembers(user) : Promise.resolve([]),
-    listTestCasesForUser(user, { projectId }),
-    listRunsForUser(user, projectId),
+    listTestingAssignmentsForUser(user, projectId),
+    listPublishedTestingReportsForUser(user.id, projectId),
     listRepoRunsForProject(user, projectId, 20),
-    listQualityGatePolicies(projectId),
-    evaluateProjectQualityGates(projectId),
   ]);
-  const allowedRunCommands = isTechLead(user.role) ? getAllowedRunCommands() : [];
+  const [projectHistory, moduleHistory] = await Promise.all([
+    listProjectChangeHistory(projectId),
+    listModuleChangeHistory(projectId, modules.map((module) => module.id)),
+  ]);
   const repoRunsWithDetails = await Promise.all(
     repoRuns.map(async (run) => ({
       run,
@@ -91,6 +156,44 @@ async function ProjectDetailContent({ params }: Props) {
   const sourceHref = projectSourceHref(project.sourceType, project.sourceLocation);
   const activeProjectAssignments = projectAssignments.filter((a) => a.isActive);
   const activeModuleAssignments = moduleAssignments.filter((a) => a.isActive);
+  const assignableMembers = [
+    ...teamMembers.map((member) => ({ id: member.id, name: member.name, designation: member.designation, role: member.role })),
+    ...(canAssign ? [{ id: user.id, name: user.name ?? "Tech Lead", designation: "Tech Lead", role: "tech_lead" }] : []),
+  ];
+  const testingMembers = assignableMembers
+    .filter((member) => member.role === roles.tester || member.role === roles.techLead)
+    .map((member) => ({
+      id: member.id,
+      name: member.name,
+      designation: member.designation,
+      isSelf: member.role === roles.techLead && member.id === user.id,
+    }));
+  const testingAssigneesByModule = new Map<number, string[]>();
+  const projectTesters = [...new Set(testingAssignments
+    .filter((assignment) => assignment.scope === "PROJECT")
+    .map((assignment) => assignment.testerName))];
+  for (const assignment of testingAssignments) {
+    if (assignment.scope !== "MODULE" || assignment.moduleId === null) continue;
+    const assignees = testingAssigneesByModule.get(assignment.moduleId) ?? [];
+    if (!assignees.includes(assignment.testerName)) assignees.push(assignment.testerName);
+    testingAssigneesByModule.set(assignment.moduleId, assignees);
+  }
+  const moduleAssignmentSummary = new Map<number, { assignees: string[]; completedAt: Date | null }>();
+  for (const mod of modules) {
+    const assignments = activeModuleAssignments.filter((assignment) => assignment.moduleId === mod.id);
+    const testingAssignments = assignments.filter((assignment) => assignment.phase === "TESTING");
+    const completed = mod.phase === "COMPLETE" && testingAssignments.length > 0 && testingAssignments.every((assignment) => assignment.status === "APPROVED");
+    const completedAt = completed
+      ? testingAssignments.reduce<Date | null>((latest, assignment) => {
+          const completedDate = assignment.dueDate ? new Date(`${assignment.dueDate}T00:00:00`) : assignment.updatedAt;
+          return !latest || completedDate > latest ? completedDate : latest;
+        }, null)
+      : null;
+    moduleAssignmentSummary.set(mod.id, {
+      assignees: [...new Set(assignments.map((assignment) => assignment.assigneeName))],
+      completedAt,
+    });
+  }
 
   return (
     <main className="space-y-6">
@@ -108,360 +211,136 @@ async function ProjectDetailContent({ params }: Props) {
       />
 
       <section className="ui-card p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
-          <div className="space-y-3">
-            <div>
-              <p className="text-xs font-semibold uppercase tracking-wide text-muted">Project source</p>
-              <div className="mt-2 flex flex-wrap items-center gap-2">
-                {project.sourceType === "GIT" ? (
-                  <span className="ui-badge ui-badge-info">
-                    <GitBranch className="h-3 w-3" aria-hidden="true" /> GitHub / Git
-                  </span>
-                ) : project.sourceType === "LOCAL" ? (
-                  <span className="ui-badge ui-badge-warning">
-                    <FolderOpenDot className="h-3 w-3" aria-hidden="true" /> Local folder
-                  </span>
-                ) : (
-                  <span className="text-sm text-muted">No source configured.</span>
-                )}
-                {project.sourceType === "GIT" && project.sourceLocation ? (
-                  <RepoCloneButton
-                    projectId={project.id}
-                    repoUrl={project.sourceLocation}
-                    sourceHref={sourceHref}
-                  />
-                ) : project.sourceType === "LOCAL" && project.sourceLocation ? (
-                  <span className="break-all font-mono text-xs text-ink/85">{project.sourceLocation}</span>
-                ) : null}
-              </div>
-            </div>
-            <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
-              <span>Included on <span className="font-medium text-ink">{project.createdAt.toISOString().slice(0, 10)}</span></span>
-              <span>Last edited on <span className="font-medium text-ink">{project.updatedAt.toISOString().slice(0, 10)}</span></span>
-              <span>Modules <span className="font-medium text-ink">{modules.length}</span></span>
-            </div>
+        <header className="flex flex-wrap items-start justify-between gap-4 border-b border-line pb-4">
+          <div>
+            <h2 className="text-base font-bold text-ink">Project info</h2>
+            <p className="mt-1 text-sm text-muted">Core details and the source connected to this project.</p>
           </div>
+          <div className="flex flex-wrap items-center gap-2">
+          {canAssign && project.sourceType === "GIT" && sourceHref?.includes("github.com") && <PrepareQaBranchButton projectId={project.id} sourceHref={sourceHref} />}
+          {canAssign && <TestingAssignmentCreateModal projects={[{ id: project.id, name: project.name, code: project.code }]} modules={modules.map((mod) => ({ id: mod.id, projectId: project.id, name: mod.name, code: mod.code }))} testers={testingMembers} initialProjectId={project.id} triggerLabel={projectTesters.length ? "Test Assigned" : "Assign testing"} />}
+          {isTechLead(user.role) && <ProjectEditModal members={assignableMembers} project={{
+            id: project.id,
+            name: project.name,
+            code: project.code,
+            status: project.status,
+            phase: project.phase,
+            assignedMemberIds: activeProjectAssignments.map((assignment) => assignment.assigneeId),
+            description: project.description,
+            sourceType: project.sourceType,
+            sourceLocation: project.sourceLocation,
+          }} />}
+          </div>
+        </header>
 
-          {project.sourceLocation && (project.sourceType === "LOCAL" || admin) && (
-            <ActionForm action={startRepoRunAction} submitLabel="Run project test" pendingLabel="Starting..." className="shrink-0">
-              <input type="hidden" name="projectId" value={project.id} />
-              <input type="hidden" name="sourceType" value={project.sourceType ?? "GIT"} />
-              {project.sourceType === "LOCAL" ? (
-                <input type="hidden" name="localPath" value={project.sourceLocation ?? ""} />
-              ) : (
-                <>
+        <dl className="grid gap-x-6 gap-y-5 py-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="min-w-0"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Project name</dt><dd className="mt-1.5 break-words text-sm font-semibold text-ink">{project.name}</dd></div>
+          <div className="min-w-0"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Project code</dt><dd className="mt-1.5 break-all font-mono text-sm font-medium text-ink">{project.code}</dd></div>
+          <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Status</dt><dd className="mt-2"><StatusBadge value={project.status} /></dd></div>
+          <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Project phase</dt><dd className="mt-1.5 text-sm font-semibold text-ink">{projectPhaseLabels[project.phase] ?? project.phase}</dd></div>
+          <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Assigned To</dt><dd className="mt-1.5 text-sm font-semibold text-ink">{activeProjectAssignments.length ? [...new Set(activeProjectAssignments.map((assignment) => assignment.assigneeName))].join(", ") : "Not assigned"}</dd></div>
+          {projectTesters.length > 0 && <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Testing assigned to</dt><dd className="mt-1.5 text-sm font-semibold text-ink">{projectTesters.join(", ")}</dd></div>}
+          <div className="lg:col-span-3"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Description</dt><dd className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-ink">{project.description?.trim() || <span className="text-muted">Description is not currently available.</span>}</dd></div>
+          <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Source type</dt><dd className="mt-1.5 text-sm font-medium text-ink">{project.sourceType === "GIT" ? <span className="inline-flex items-center gap-1.5"><GitBranch className="h-3.5 w-3.5 text-brand" aria-hidden="true" /> GitHub / Git</span> : project.sourceType === "LOCAL" ? <span className="inline-flex items-center gap-1.5"><FolderOpenDot className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" /> Local folder</span> : "Not configured"}</dd></div>
+          <div className="min-w-0 lg:col-span-2"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Source location</dt><dd className="mt-1.5 break-all text-sm text-ink">{project.sourceLocation ? project.sourceType === "GIT" ? <a href={sourceHref ?? project.sourceLocation} target="_blank" rel="noreferrer noopener" className="font-mono text-brand underline decoration-brand/30 underline-offset-2">{project.sourceLocation}</a> : <span className="font-mono">{project.sourceLocation}</span> : <span className="text-muted">No source location configured.</span>}</dd></div>
+        </dl>
+
+        <div className="flex flex-col gap-4 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
+            <span>Created <span className="font-medium text-ink">{project.createdAt.toISOString().slice(0, 10)}</span></span>
+            <span>Last edited <span className="font-medium text-ink">{project.updatedAt.toISOString().slice(0, 10)}</span></span>
+            <span>Modules <span className="font-medium text-ink">{modules.length}</span></span>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
+            {project.sourceType === "GIT" && project.sourceLocation && <RepoCloneButton projectId={project.id} repoUrl={project.sourceLocation} />}
+            {project.sourceLocation && (canAssign || admin) && (
+              <ActionForm action={startRepoRunAction} submitLabel="Run project test" pendingLabel="Starting..." className="shrink-0">
+                <input type="hidden" name="projectId" value={project.id} />
+                <input type="hidden" name="sourceType" value={project.sourceType ?? "GIT"} />
+                {project.sourceType === "LOCAL" ? <input type="hidden" name="localPath" value={project.sourceLocation ?? ""} /> : <>
                   <input type="hidden" name="repoUrl" value={project.sourceLocation ?? ""} />
                   <input type="hidden" name="branch" value="main" />
                   <input type="hidden" name="defaultBranch" value="main" />
-                </>
-              )}
-            </ActionForm>
-          )}
+                </>}
+              </ActionForm>
+            )}
+          </div>
         </div>
       </section>
 
-      {isTechLead(user.role) && (
-        <section className="ui-card p-4">
-          <h2 className="font-medium">Edit project</h2>
-          <ActionForm action={updateProjectAction} submitLabel="Save project" className="mt-4 space-y-3">
-            <input type="hidden" name="projectId" value={project.id} />
-            <input type="hidden" name="updateSource" value="true" />
-            <div className="grid gap-3 sm:grid-cols-3">
-              <label className="block text-sm">
-                <span className="ui-label">Name</span>
-                <input name="name" defaultValue={project.name} required maxLength={120} className="ui-input w-full" />
-              </label>
-              <label className="block text-sm">
-                <span className="ui-label">Code</span>
-                <input name="code" defaultValue={project.code} required maxLength={40} className="ui-input w-full" />
-              </label>
-              <SelectField name="status" label="Status" defaultValue={project.status} options={[{value:"ACTIVE",label:"Active"},{value:"ARCHIVED",label:"Archived"}]} />
-            </div>
-            <TextAreaField id="project-edit-description" name="description" label="Description" defaultValue={project.description} maxLength={2000} rows={3} />
-            <div className="grid gap-3 sm:grid-cols-3">
-              <SelectField name="sourceType" label="Source type" defaultValue={project.sourceType ?? ""} options={[{value:"",label:"No source yet"},{value:"GIT",label:"GitHub / Git URL"},{value:"LOCAL",label:"Local folder"}]} />
-              <label className="block text-sm sm:col-span-2">
-                <span className="ui-label">GitHub link or local folder path</span>
-                <input
-                  name="sourceLocation"
-                  defaultValue={project.sourceLocation ?? ""}
-                  maxLength={500}
-                  className="ui-input w-full"
-                  placeholder="https://github.com/org/repo.git or E:\office__project\admin-frontend"
-                />
-              </label>
-            </div>
-          </ActionForm>
-        </section>
-      )}
-
-      <div className="grid gap-6 lg:grid-cols-2">
-        <section className="ui-card p-4">
-          <h2 className="font-medium">Environments</h2>
-          {environments.length === 0 ? (
-            <p className="mt-3 text-sm text-muted">No environments yet.</p>
-          ) : (
-            <ul className="mt-3 space-y-2 text-sm">
-              {environments.map((env) => (
-                <li key={env.id} className="border-t pt-2">
-                  <div className="font-medium">{env.name} <span className="text-muted">({env.code})</span></div>
-                  {env.description && <div className="text-muted">{env.description}</div>}
-                </li>
-              ))}
-            </ul>
-          )}
-          {isTechLead(user.role) && (
-            <div className="mt-4 border-t pt-4">
-              <h3 className="text-sm font-medium">Add environment</h3>
-              <ActionForm action={createEnvironmentAction} submitLabel="Add environment" className="mt-3 space-y-3">
-                <input type="hidden" name="projectId" value={project.id} />
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <input name="name" required maxLength={120} placeholder="Name" className="ui-input w-full text-sm" />
-                  <input name="code" required maxLength={40} placeholder="CODE" className="ui-input w-full text-sm" />
-                </div>
-                <input name="description" maxLength={2000} placeholder="Description (optional)" className="ui-input w-full text-sm" />
-              </ActionForm>
-            </div>
-          )}
-        </section>
-
-        <section className="ui-card p-4">
-          <h2 className="font-medium">Modules</h2>
-          {modules.length === 0 ? (
-            <p className="mt-3 text-sm text-muted">
-              {admin ? "No modules yet." : "No modules assigned to you in this project."}
-            </p>
-          ) : (
-            <ul className="mt-3 space-y-2 text-sm">
-              {modules.map((mod) => {
-                const suggestedBranch = `qa/tests/${mod.code.trim().toLowerCase().replace(/[^a-z0-9._-]+/g, "-")}`;
-                return (
-                  <li key={mod.id} className="flex flex-wrap items-start justify-between gap-2 border-t pt-2">
-                    <div>
-                      <div className="font-medium">{mod.name} <span className="text-muted">({mod.code})</span></div>
-                      {mod.description && <div className="text-muted">{mod.description}</div>}
-                      <div className="mt-1 text-xs text-muted">
-                        Tests in <code className="font-mono">tasks/</code> · Branch <code className="font-mono">{suggestedBranch}</code>
-                      </div>
-                    </div>
-                    {admin && project.sourceLocation && (
-                      <ActionForm action={startRepoRunAction} submitLabel="Run module test" pendingLabel="Starting..." size="sm" className="shrink-0">
-                        <input type="hidden" name="projectId" value={project.id} />
-                        <input type="hidden" name="sourceType" value={project.sourceType ?? "GIT"} />
-                        {project.sourceType === "LOCAL" ? (
-                          <input type="hidden" name="localPath" value={project.sourceLocation ?? ""} />
-                        ) : (
-                          <>
-                            <input type="hidden" name="repoUrl" value={project.sourceLocation ?? ""} />
-                            <input type="hidden" name="branch" value={suggestedBranch} />
-                            <input type="hidden" name="defaultBranch" value="main" />
-                          </>
-                        )}
-                      </ActionForm>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-          {isTechLead(user.role) && (
-            <div className="mt-4 border-t pt-4">
-              <h3 className="text-sm font-medium">Add module</h3>
-              <ActionForm action={createModuleAction} submitLabel="Add module" className="mt-3 space-y-3">
-                <input type="hidden" name="projectId" value={project.id} />
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <input name="name" required maxLength={120} placeholder="Name" className="ui-input w-full text-sm" />
-                  <input name="code" required maxLength={40} placeholder="CODE" className="ui-input w-full text-sm" />
-                </div>
-                <input name="description" maxLength={2000} placeholder="Description (optional)" className="ui-input w-full text-sm" />
-              </ActionForm>
-            </div>
-          )}
-        </section>
-      </div>
-
-      {canViewAssignments && (
-        <>
-          <section className="ui-card p-4">
-            <h2 className="font-medium">Project assignments</h2>
-            <p className="mt-1 text-sm text-muted">{canAssign ? "Assign this project to a member of your team, or update an existing assignment." : "Read-only organization oversight."}</p>
-            {canAssign && <ActionForm action={assignProjectAction} submitLabel="Save project assignment" className="mt-4 space-y-3">
-              <input type="hidden" name="projectId" value={project.id} />
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <SelectField name="assigneeId" label="Team member" required defaultValue="" options={[{value:"",label:"Select team member"}, ...teamMembers.filter((member) => member.isActive).map((member) => ({ value: String(member.id), label: `${member.name} (${member.email})` }))]} />
-                <SelectField name="status" label="Status" defaultValue="NOT_STARTED" options={assignmentStatuses.map((status) => ({ value: status, label: formatStatus(status) }))} />
-                <label className="block text-sm">
-                  <span className="ui-label">Due date</span>
-                  <input type="date" name="dueDate" className="ui-input w-full" />
-                </label>
-                <label className="block text-sm">
-                  <span className="ui-label">Note</span>
-                  <input name="note" maxLength={2000} className="ui-input w-full" />
-                </label>
-              </div>
-            </ActionForm>}
-
-            {activeProjectAssignments.length === 0 ? (
-              <p className="mt-4 text-sm text-muted">No project assignments.</p>
-            ) : (
-              <div className="mt-4 overflow-x-auto">
-                <table className="ui-table">
-                  <thead className="text-muted">
-                    <tr><th className="py-2 pr-3 text-center">Team member</th><th className="py-2 pr-3 text-center">Status</th><th className="py-2 pr-3 text-center">Due</th>{canAssign && <th className="py-2 text-center">Actions</th>}</tr>
-                  </thead>
-                  <tbody>
-                    {activeProjectAssignments.map((a) => (
-                      <tr key={a.id} className="border-t align-top">
-                        <td className="py-2 pr-3 text-center"><div>{a.assigneeName}</div><div className="text-xs text-muted">{a.assigneeEmail}</div></td>
-                        <td className="py-2 pr-3 text-center"><StatusBadge value={a.status} label={formatStatus(a.status)} /></td>
-                        <td className="py-2 pr-3 text-center">{a.dueDate ?? "—"}</td>
-                        {canAssign && <td className="py-2 text-center">
-                          <div className="flex flex-wrap items-center justify-center gap-2">
-                            <AssignmentStatusModal
-                              action={updateProjectAssignmentStatusAction}
-                              assignmentId={a.id}
-                              currentStatus={a.status}
-                            />
-                            <ActionForm action={removeProjectAssignmentAction} submitLabel="Remove" variant="danger" className="flex items-end" size="sm">
-                              <input type="hidden" name="assignmentId" value={a.id} />
-                            </ActionForm>
-                          </div>
-                        </td>}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-
-          <section className="ui-card p-4">
-            <h2 className="font-medium">Module assignments</h2>
-            <p className="mt-1 text-sm text-muted">{canAssign ? "Assign selected modules to team members. Module assignment also grants access to that project." : "Read-only organization oversight."}</p>
-            {canAssign && <ActionForm action={assignModuleAction} submitLabel="Save module assignment" className="mt-4 space-y-3">
-              <input type="hidden" name="projectId" value={project.id} />
-              <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
-                <SelectField name="moduleId" label="Module" required defaultValue="" options={[{value:"",label:"Select module"}, ...modules.map((mod) => ({ value: String(mod.id), label: `${mod.name} (${mod.code})` }))]} />
-                <SelectField name="assigneeId" label="Team member" required defaultValue="" options={[{value:"",label:"Select team member"}, ...teamMembers.filter((member) => member.isActive).map((member) => ({ value: String(member.id), label: `${member.name} (${member.email})` }))]} />
-                <SelectField name="status" label="Status" defaultValue="NOT_STARTED" options={assignmentStatuses.map((status) => ({ value: status, label: formatStatus(status) }))} />
-                <label className="block text-sm">
-                  <span className="ui-label">Due date</span>
-                  <input type="date" name="dueDate" className="ui-input w-full" />
-                </label>
-                <label className="block text-sm">
-                  <span className="ui-label">Note</span>
-                  <input name="note" maxLength={2000} className="ui-input w-full" />
-                </label>
-              </div>
-            </ActionForm>}
-
-            {activeModuleAssignments.length === 0 ? (
-              <p className="mt-4 text-sm text-muted">No module assignments.</p>
-            ) : (
-              <div className="mt-4 overflow-x-auto">
-                <table className="ui-table">
-                  <thead className="text-muted">
-                    <tr><th className="py-2 pr-3 text-center">Module</th><th className="py-2 pr-3 text-center">Team member</th><th className="py-2 pr-3 text-center">Status</th><th className="py-2 pr-3 text-center">Due</th>{canAssign && <th className="py-2 text-center">Actions</th>}</tr>
-                  </thead>
-                  <tbody>
-                    {activeModuleAssignments.map((a) => (
-                      <tr key={a.id} className="border-t align-top">
-                        <td className="py-2 pr-3 text-center">{a.moduleName}<div className="text-xs text-muted">{a.moduleCode}</div></td>
-                        <td className="py-2 pr-3 text-center"><div>{a.assigneeName}</div><div className="text-xs text-muted">{a.assigneeEmail}</div></td>
-                        <td className="py-2 pr-3 text-center"><StatusBadge value={a.status} label={formatStatus(a.status)} /></td>
-                        <td className="py-2 pr-3 text-center">{a.dueDate ?? "—"}</td>
-                        {canAssign && <td className="py-2 text-center">
-                          <div className="flex flex-wrap items-center justify-center gap-2">
-                            <AssignmentStatusModal
-                              action={updateModuleAssignmentStatusAction}
-                              assignmentId={a.id}
-                              currentStatus={a.status}
-                            />
-                            <ActionForm action={removeModuleAssignmentAction} submitLabel="Remove" variant="danger" className="flex items-end" size="sm">
-                              <input type="hidden" name="assignmentId" value={a.id} />
-                            </ActionForm>
-                          </div>
-                        </td>}
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-          </section>
-        </>
-      )}
-
-      <section className="ui-card p-4">
-        <div className="flex items-center justify-between gap-3">
+      <section className="ui-card overflow-hidden">
+        <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-5">
           <div>
-            <h2 className="font-medium">Test cases</h2>
-            <p className="mt-1 text-sm text-muted">Manual and automated case definitions for this project. Automated execution is not run in Phase 4.</p>
+            <h2 className="text-base font-bold text-ink">Modules</h2>
+            <p className="mt-1 text-sm text-muted">Modules are listed in the order they were created.</p>
           </div>
-          <Link href={`/test-cases?projectId=${project.id}`} className="text-sm underline">Open test cases</Link>
-        </div>
-
-        {testCases.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">No test cases yet.</p>
-        ) : (
-          <div className="mt-3 overflow-x-auto">
+          {canAssign && <ModuleCreateModal projectId={project.id} />}
+        </header>
+      {modules.length === 0 ? (
+          <p className="p-5 text-sm text-muted">{admin || canAssign ? "No modules have been added to this project yet." : "No modules assigned to you in this project."}</p>
+        ) : <>
+          <div className="hidden overflow-x-auto md:block">
             <table className="ui-table">
               <thead className="text-muted">
-                <tr>
-                  <th className="py-2 pr-4 text-center">Title</th><th className="py-2 pr-4 text-center">Module</th><th className="py-2 pr-4 text-center">Type</th><th className="py-2 pr-4 text-center">Status</th><th className="py-2 text-center">Updated</th>
-                </tr>
+                <tr><th className="py-3 pl-4 pr-4 text-left">Module</th><th className="py-3 pr-4 text-left">Phase</th><th className="py-3 pr-4 text-left">Created</th><th className="py-3 pr-4 text-left">Completed</th><th className="py-3 pr-4 text-left">Status</th><th className="py-3 pr-4 text-left">Assigned To</th>{(canAssign || (admin && project.sourceLocation)) && <th className="py-3 pl-2 pr-4 text-right">Actions</th>}</tr>
               </thead>
               <tbody>
-                {testCases.slice(0, 20).map((tc) => (
-                  <tr key={tc.id} className="border-t">
-                    <td className="py-2 pr-4 text-center"><Link href={`/test-cases/${tc.id}`} className="underline">{tc.title}</Link></td>
-                    <td className="py-2 pr-4 text-muted text-center">{tc.moduleName}</td>
-                    <td className="py-2 pr-4 text-center">{tc.testType}</td>
-                    <td className="py-2 pr-4 text-center"><StatusBadge value={tc.status} /></td>
-                    <td className="py-2 text-muted text-center">{tc.updatedAt.toISOString().slice(0, 10)}</td>
-                  </tr>
-                ))}
+                {modules.map((mod) => {
+                  const summary = moduleAssignmentSummary.get(mod.id);
+                  const moduleTesters = testingAssigneesByModule.get(mod.id) ?? [];
+                  const assignedNames = moduleTesters.length ? moduleTesters : summary?.assignees ?? [];
+                  const hasTestAssignment = moduleTesters.length > 0;
+                  return <tr key={mod.id} className="border-t align-top">
+                    <td className="py-3 pl-4 pr-4"><div className="font-semibold text-ink">{mod.name}</div><div className="mt-0.5 font-mono text-xs text-muted">{mod.code}</div>{mod.description && <p className="mt-1 max-w-sm text-xs text-muted">{mod.description}</p>}</td>
+                    <td className="py-3 pr-4 text-sm text-ink">{modulePhaseLabels[mod.phase] ?? mod.phase}</td>
+                    <td className="whitespace-nowrap py-3 pr-4 text-sm text-muted">{mod.createdAt.toISOString().slice(0, 10)}</td>
+                    <td className="whitespace-nowrap py-3 pr-4 text-sm text-muted">{summary?.completedAt?.toISOString().slice(0, 10) ?? "—"}</td>
+                    <td className="py-3 pr-4"><StatusBadge value={mod.isActive ? "ACTIVE" : "INACTIVE"} label={mod.isActive ? "Active" : "Inactive"} /></td>
+                    <td className="py-3 pr-4 text-sm text-ink">{assignedNames.length ? assignedNames.join(", ") : "Not assigned"}</td>
+                    {(canAssign || (admin && project.sourceLocation)) && <td className="py-3 pr-4 text-right"><div className="flex flex-wrap justify-end gap-2">
+                      {canAssign && mod.isActive && <><ModuleEditModal module={{ id: mod.id, projectId: project.id, name: mod.name, code: mod.code, description: mod.description, phase: mod.phase }} />{mod.phase === "TESTING" ? <TestingAssignmentCreateModal projects={[{ id: project.id, name: project.name, code: project.code }]} modules={[{ id: mod.id, projectId: project.id, name: mod.name, code: mod.code }]} testers={testingMembers} initialProjectId={project.id} initialModuleId={mod.id} triggerLabel={hasTestAssignment ? "Test Assigned" : "Assign testing"} /> : <ModuleAssignModal projectId={project.id} module={{ id: mod.id, name: mod.name, code: mod.code }} members={assignableMembers} />}</>}
+                      {(canAssign || admin) && project.sourceLocation && mod.isActive && <ActionForm action={startRepoRunAction} submitLabel="Run module test" pendingLabel="Starting..." size="sm" className="inline-flex">
+                        <input type="hidden" name="projectId" value={project.id} />
+                        <input type="hidden" name="moduleId" value={mod.id} />
+                        <input type="hidden" name="sourceType" value={project.sourceType ?? "GIT"} />
+                        {project.sourceType === "LOCAL" ? <input type="hidden" name="localPath" value={project.sourceLocation} /> : <><input type="hidden" name="repoUrl" value={project.sourceLocation} /><input type="hidden" name="branch" value="qa/tests" /><input type="hidden" name="defaultBranch" value="main" /></>}
+                      </ActionForm>}
+                    </div></td>}
+                  </tr>;
+                })}
               </tbody>
             </table>
           </div>
-        )}
-
-        {isTechLead(user.role) && modules.length > 0 ? (
-          <div className="mt-4 border-t pt-4">
-            <h3 className="text-sm font-medium">Create test case</h3>
-            <ActionForm action={createTestCaseAction} submitLabel="Create test case" className="mt-3 space-y-3">
-              <input type="hidden" name="projectId" value={project.id} />
-              <div className="grid gap-3 sm:grid-cols-2">
-                <SelectField name="moduleId" label="Module" required defaultValue="" options={[{value:"",label:"Select module"}, ...modules.map((m) => ({ value: String(m.id), label: `${m.name} (${m.code})` }))]} />
-                <label className="block text-sm">
-                  <span className="ui-label">Title</span>
-                  <input name="title" required maxLength={200} className="ui-input w-full" />
-                </label>
-              </div>
-              <TextAreaField id="projcase-description" name="description" label="Description" maxLength={5000} rows={2} />
-              <TextAreaField id="projcase-preconditions" name="preconditions" label="Preconditions" maxLength={5000} rows={2} />
-              <TextAreaField id="projcase-expectedResult" name="expectedResult" label="Expected result" maxLength={5000} rows={2} />
-              <div className="grid gap-3 sm:grid-cols-4">
-                <SelectField name="testType" label="Type" defaultValue="MANUAL" options={[{value:"MANUAL",label:"Manual"},{value:"AUTOMATED",label:"Automated"}]} />
-                <SelectField name="priority" label="Priority" defaultValue="MEDIUM" options={["LOW","MEDIUM","HIGH","CRITICAL"].map((v) => ({ value: v, label: v }))} />
-                <SelectField name="severity" label="Severity" defaultValue="MEDIUM" options={["LOW","MEDIUM","HIGH","CRITICAL"].map((v) => ({ value: v, label: v }))} />
-                <SelectField name="status" label="Status" defaultValue="ACTIVE" options={["DRAFT","ACTIVE","ARCHIVED"].map((v) => ({ value: v, label: v }))} />
-              </div>
-              <div className="space-y-2">
-                <p className="text-sm font-semibold text-ink">Steps (optional)</p>
-                {[0,1,2].map((i) => (
-                  <div key={i} className="grid gap-2 sm:grid-cols-2">
-                    <input name="stepAction" placeholder={`Step ${i + 1} action`} className="ui-input w-full text-sm" />
-                    <input name="stepExpected" placeholder={`Step ${i + 1} expected result`} className="ui-input w-full text-sm" />
-                  </div>
-                ))}
-              </div>
-            </ActionForm>
+          <div className="grid gap-3 p-3 md:hidden">
+            {modules.map((mod) => {
+              const summary = moduleAssignmentSummary.get(mod.id);
+              const moduleTesters = testingAssigneesByModule.get(mod.id) ?? [];
+              const assignedNames = moduleTesters.length ? moduleTesters : summary?.assignees ?? [];
+              const hasTestAssignment = moduleTesters.length > 0;
+              return <article key={mod.id} className="rounded-2xl border border-line bg-surface p-4">
+                <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="truncate text-sm font-semibold text-ink">{mod.name}</h3><p className="mt-0.5 font-mono text-xs text-muted">{mod.code}</p><p className="mt-1 text-xs font-medium text-brand">{modulePhaseLabels[mod.phase] ?? mod.phase}</p></div><StatusBadge value={mod.isActive ? "ACTIVE" : "INACTIVE"} label={mod.isActive ? "Active" : "Inactive"} /></div>
+                {mod.description && <p className="mt-2 text-sm text-muted">{mod.description}</p>}
+                <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
+                  <div><dt className="font-semibold uppercase tracking-wide text-muted">Created</dt><dd className="mt-1 text-sm text-ink">{mod.createdAt.toISOString().slice(0, 10)}</dd></div>
+                  <div><dt className="font-semibold uppercase tracking-wide text-muted">Completed</dt><dd className="mt-1 text-sm text-ink">{summary?.completedAt?.toISOString().slice(0, 10) ?? "—"}</dd></div>
+                  <div className="col-span-2"><dt className="font-semibold uppercase tracking-wide text-muted">Assigned To</dt><dd className="mt-1 text-sm text-ink">{assignedNames.length ? assignedNames.join(", ") : "Not assigned"}</dd></div>
+                </dl>
+                {(canAssign || (admin && project.sourceLocation)) && <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
+                  {canAssign && mod.isActive && <><ModuleEditModal module={{ id: mod.id, projectId: project.id, name: mod.name, code: mod.code, description: mod.description, phase: mod.phase }} />{mod.phase === "TESTING" ? <TestingAssignmentCreateModal projects={[{ id: project.id, name: project.name, code: project.code }]} modules={[{ id: mod.id, projectId: project.id, name: mod.name, code: mod.code }]} testers={testingMembers} initialProjectId={project.id} initialModuleId={mod.id} triggerLabel={hasTestAssignment ? "Test Assigned" : "Assign testing"} /> : <ModuleAssignModal projectId={project.id} module={{ id: mod.id, name: mod.name, code: mod.code }} members={assignableMembers} />}</>}
+                  {(canAssign || admin) && project.sourceLocation && mod.isActive && <ActionForm action={startRepoRunAction} submitLabel="Run module test" pendingLabel="Starting..." size="sm" className="w-full"><input type="hidden" name="projectId" value={project.id} /><input type="hidden" name="moduleId" value={mod.id} /><input type="hidden" name="sourceType" value={project.sourceType ?? "GIT"} />{project.sourceType === "LOCAL" ? <input type="hidden" name="localPath" value={project.sourceLocation} /> : <><input type="hidden" name="repoUrl" value={project.sourceLocation} /><input type="hidden" name="branch" value="qa/tests" /><input type="hidden" name="defaultBranch" value="main" /></>}</ActionForm>}
+                </div>}
+              </article>;
+            })}
           </div>
-        ) : (
-          <p className="mt-4 text-sm text-muted">Create a module before adding test cases.</p>
-        )}
+        </>}
       </section>
+
+      <TestingReportsPanel assignments={testingAssignments} publishedReports={publishedTestingReports} />
+
+      <div className="space-y-5">
+        <ChangeHistoryPanel title="Project Change History" rows={projectHistory} />
+        <ChangeHistoryPanel title="Module Change History" rows={moduleHistory} moduleNames={new Map(modules.map((module) => [module.id, module.name]))} />
+      </div>
 
       <section className="ui-card p-4">
         <div className="flex items-center justify-between gap-3">
@@ -584,142 +463,6 @@ async function ProjectDetailContent({ params }: Props) {
         )}
       </section>
 
-      <section className="ui-card p-4">
-        <div className="flex items-center justify-between gap-3">
-          <div>
-            <h2 className="font-medium">Automated runs</h2>
-            <p className="mt-1 text-sm text-muted">Runs are queued and processed by the separate worker. Status/logs are stored in the database.</p>
-          </div>
-          <Link href="/runs" className="text-sm underline">All runs</Link>
-        </div>
-
-        {isTechLead(user.role) && (
-          <div className="mt-4 border-t pt-4">
-            <h3 className="text-sm font-medium">Start run</h3>
-            {allowedRunCommands.length === 0 ? (
-              <p className="mt-2 text-sm text-muted">No allowed commands configured. Set <code>TESTHUB_ALLOWED_RUN_COMMANDS</code> in <code>.env.local</code>.</p>
-            ) : (
-              <ActionForm action={createRunAction} submitLabel="Queue run" className="mt-3 space-y-3">
-                <input type="hidden" name="projectId" value={project.id} />
-                <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                  <label className="block text-sm">
-                    <span className="ui-label">Run name</span>
-                    <input name="name" required maxLength={120} placeholder="Smoke run" className="ui-input w-full" />
-                  </label>
-                  <SelectField
-                    name="moduleId"
-                    label="Scope (optional)"
-                    defaultValue=""
-                    options={[{ value: "", label: "Whole project" }, ...modules.map((m) => ({ value: String(m.id), label: `${m.name} (${m.code})` }))]}
-                  />
-                  <SelectField name="commandLabel" label="Allowed command" required defaultValue="" options={[{value:"",label:"Select command"}, ...allowedRunCommands.map((c) => ({ value: c.label, label: c.label }))]} />
-                  <label className="block text-sm">
-                    <span className="ui-label">Environment (optional)</span>
-                    <input name="environmentName" maxLength={120} placeholder="local" className="ui-input w-full" />
-                  </label>
-                </div>
-              </ActionForm>
-            )}
-          </div>
-        )}
-
-        {runs.length === 0 ? (
-          <p className="mt-4 text-sm text-muted">No runs for this project yet.</p>
-        ) : (
-          <div className="mt-4 overflow-x-auto">
-            <table className="ui-table">
-              <thead className="text-muted"><tr><th className="py-2 pr-4 text-center">Run</th><th className="py-2 pr-4 text-center">Status</th><th className="py-2 pr-4 text-center">Command</th><th className="py-2 text-center">Created</th></tr></thead>
-              <tbody>
-                {runs.map((run) => (
-                  <tr key={run.id} className="border-t">
-                    <td className="py-2 pr-4 text-center"><Link href={`/runs/${run.id}`} className="underline">#{run.id} {run.name}</Link></td>
-                    <td className="py-2 pr-4 text-center"><StatusBadge value={run.status} /></td>
-                    <td className="py-2 pr-4 text-muted text-center">{run.commandLabel || "—"}</td>
-                    <td className="py-2 text-muted text-center">{run.createdAt.toISOString().slice(0, 19).replace("T", " ")}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <section className="ui-card p-4">
-        <h2 className="font-medium">Quality gates</h2>
-        <p className="mt-1 text-sm text-muted">Real-record checks for this project. No fake metrics.</p>
-
-        {gateEvaluations.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">No quality gate policies configured.</p>
-        ) : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="ui-table">
-              <thead className="text-muted">
-                <tr>
-                  <th className="py-2 pr-4 text-center">Policy</th>
-                  <th className="py-2 pr-4 text-center">Type</th>
-                  <th className="py-2 pr-4 text-center">Status</th>
-                  <th className="py-2 text-center">Reason</th>
-                </tr>
-              </thead>
-              <tbody>
-                {gateEvaluations.map((g) => (
-                  <tr key={g.policyId} className="border-t">
-                    <td className="py-2 pr-4 text-center">{g.name}{!g.enabled ? <span className="text-muted"> (disabled)</span> : ""}</td>
-                    <td className="py-2 pr-4 text-muted text-center">{qualityGateTypeLabel(g.policyType)}</td>
-                    <td className="py-2 pr-4 text-center">
-                      <StatusBadge value={g.status} />
-                    </td>
-                    <td className="py-2 text-muted text-center">{g.reason}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {isTechLead(user.role) && (
-          <div className="mt-6 space-y-4 border-t pt-4">
-            <div>
-              <h3 className="text-sm font-medium">Add policy</h3>
-              <ActionForm action={createQualityGatePolicyAction} submitLabel="Add policy" className="mt-3 space-y-3">
-                <input type="hidden" name="projectId" value={project.id} />
-                <div className="grid gap-3 sm:grid-cols-2">
-                  <label className="block text-sm">
-                    <span className="ui-label">Name</span>
-                    <input name="name" required maxLength={120} className="ui-input w-full" placeholder="e.g. No failed manual tests" />
-                  </label>
-                  <SelectField name="policyType" label="Policy type" required defaultValue={qualityGatePolicyTypes[0] ?? "MIN_PASS_RATE"} options={qualityGatePolicyTypes.map((t) => ({ value: t, label: qualityGateTypeLabel(t) }))} />
-                </div>
-              </ActionForm>
-            </div>
-
-            {gatePolicies.length > 0 && (
-              <div>
-                <h3 className="text-sm font-medium">Manage policies</h3>
-                <ul className="mt-3 space-y-2">
-                  {gatePolicies.map((p) => (
-                    <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-line bg-surface-2 px-3 py-2 text-sm">
-                      <div>
-                        <div className="font-medium">{p.name}</div>
-                        <div className="text-muted">{qualityGateTypeLabel(p.policyType)} · {p.isEnabled ? "Enabled" : "Disabled"}</div>
-                      </div>
-                      <div className="flex gap-2">
-                        <ActionForm action={toggleQualityGatePolicyAction} submitLabel={p.isEnabled ? "Disable" : "Enable"} className="flex items-center gap-2">
-                          <input type="hidden" name="policyId" value={p.id} />
-                          <input type="hidden" name="enabled" value={p.isEnabled ? "false" : "true"} />
-                        </ActionForm>
-                        <ActionForm action={deleteQualityGatePolicyAction} submitLabel="Delete" variant="danger" className="flex items-center gap-2">
-                          <input type="hidden" name="policyId" value={p.id} />
-                        </ActionForm>
-                      </div>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            )}
-          </div>
-        )}
-      </section>
     </main>
   );
 }

@@ -1,10 +1,12 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "../../lib/auth/session";
+import { redirect } from "next/navigation";
+import { requireAdmin, requireLeadOrAdmin } from "../../lib/auth/session";
+import { isTechLead } from "../../config/auth";
 import { pool } from "../../lib/db";
 import { recordActivity } from "../../lib/data/activity";
-import { assignUserToTechLead, createTeamMember, removeTeamMember, setUserActive } from "../../lib/data/team";
+import { assignUserToTechLead, createTeam, createTeamMember, getUserById, removeTeamMember, setUserActive } from "../../lib/data/team";
 import { actionFailure, actionSuccess, type ActionState } from "../../lib/action-state";
 import { parseEmail, parsePositiveId, readText, ValidationError } from "../../lib/validation";
 
@@ -47,7 +49,46 @@ export async function createTeamMemberAction(
 
     revalidatePath("/team");
     revalidatePath("/dashboard");
-    return actionSuccess(`${role.replaceAll("_", " ")} account created and assigned to the selected team.`);
+    return actionSuccess(`${role.replaceAll("_", " ")} account created. Share the temporary password Pass@123; they must change it at first sign-in.`);
+  } catch (error) {
+    return actionFailure(message(error));
+  }
+}
+
+export async function createTeamAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  try {
+    const admin = await requireAdmin();
+    const name = readText(formData, "teamName", { required: true, max: 120 });
+    const techLeadId = parsePositiveId(formData.get("techLeadId"), "Tech Lead");
+    const roleFields = [
+      ["frontendMemberIds", "frontend_engineer"],
+      ["backendMemberIds", "backend_engineer"],
+      ["designerMemberIds", "designer"],
+      ["testerMemberIds", "tester"],
+    ] as const;
+    const members = roleFields.flatMap(([field, role]) =>
+      (formData.getAll(field) as FormDataEntryValue[]).map((value) => ({
+        userId: parsePositiveId(value, field),
+        role,
+      })),
+    );
+
+    const team = await createTeam({ name, techLeadId, members, createdBy: Number(admin.id) });
+    await recordActivity(pool, {
+      actorId: admin.id,
+      entityType: "team",
+      entityId: team.id,
+      action: "team.created",
+      details: { name: team.name, techLeadId: team.techLeadId, assignedCount: team.assignedCount },
+    });
+
+    revalidatePath("/team");
+    revalidatePath("/dashboard");
+    revalidatePath("/work");
+    return actionSuccess(`Team created with ${team.assignedCount} member${team.assignedCount === 1 ? "" : "s"}.`);
   } catch (error) {
     return actionFailure(message(error));
   }
@@ -58,8 +99,12 @@ export async function setUserActiveAction(
   formData: FormData,
 ): Promise<ActionState> {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireLeadOrAdmin();
     const userId = parsePositiveId(formData.get("userId"), "userId");
+    if (isTechLead(admin.role)) {
+      const target = await getUserById(userId);
+      if (!target || target.teamLeadId !== admin.id) return actionFailure("You can only change access for members on your team.");
+    }
     const active = readText(formData, "active", { required: true });
     if (active !== "true" && active !== "false") {
       throw new ValidationError("Active value is invalid.");
@@ -119,8 +164,12 @@ export async function removeTeamMemberAction(
   formData: FormData,
 ): Promise<ActionState> {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireLeadOrAdmin();
     const userId = parsePositiveId(formData.get("userId"), "userId");
+    if (isTechLead(admin.role)) {
+      const target = await getUserById(userId);
+      if (!target || target.teamLeadId !== admin.id) return actionFailure("You can only remove members from your team.");
+    }
     const user = await removeTeamMember(userId);
     if (!user) return actionFailure("Team member not found.");
     await recordActivity(pool, {
@@ -137,4 +186,13 @@ export async function removeTeamMemberAction(
   } catch (error) {
     return actionFailure(message(error));
   }
+}
+
+export async function removeTeamMemberFromProfileAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const result = await removeTeamMemberAction(_prev, formData);
+  if (result.ok) redirect("/team");
+  return result;
 }

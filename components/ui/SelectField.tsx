@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Check, ChevronDown, Loader2 } from "lucide-react";
 import { resolveFieldState, type FieldState } from "./TextField";
+import { shouldDropdownOpenAbove } from "./dropdown-placement";
 
 export type SelectOption = {
   value: string;
@@ -62,7 +63,9 @@ export function SelectField({
   const listId = `${controlId}-listbox`;
   const messageId = `${controlId}-message`;
   const rootRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
+  const [openAbove, setOpenAbove] = useState(false);
   const [internal, setInternal] = useState(defaultValue ?? "");
   const selectedValue = value !== undefined ? value : internal;
   const resolved = resolveFieldState({ state, error, success, disabled });
@@ -89,6 +92,14 @@ export function SelectField({
     };
   }, [open]);
 
+  useLayoutEffect(() => {
+    if (!open) return;
+    const updatePlacement = () => setOpenAbove(shouldDropdownOpenAbove(triggerRef.current, 256));
+    updatePlacement();
+    window.addEventListener("resize", updatePlacement);
+    return () => window.removeEventListener("resize", updatePlacement);
+  }, [open, options.length]);
+
   function select(next: string) {
     if (value === undefined) setInternal(next);
     onValueChange?.(next);
@@ -104,6 +115,7 @@ export function SelectField({
       <input type="hidden" name={name} value={selectedValue} />
       <div className="relative">
         <button
+          ref={triggerRef}
           id={controlId}
           type="button"
           role="combobox"
@@ -133,8 +145,8 @@ export function SelectField({
           id={listId}
           role="listbox"
           aria-label={label}
-          className={`absolute z-30 mt-2 w-full overflow-hidden rounded-xl border border-line bg-surface shadow-lg shadow-slate-900/8 transition-all duration-200 ease-out ${
-            open ? "pointer-events-auto translate-y-0 opacity-100" : "pointer-events-none -translate-y-1 opacity-0"
+          className={`absolute z-50 w-full overflow-hidden rounded-xl border border-line bg-surface shadow-lg shadow-slate-900/8 transition-all duration-200 ease-out ${openAbove ? "bottom-full mb-2" : "top-full mt-2"} ${
+            open ? "pointer-events-auto translate-y-0 opacity-100" : `pointer-events-none ${openAbove ? "translate-y-1" : "-translate-y-1"} opacity-0`
           }`}
         >
           <div className="max-h-60 overflow-y-auto p-1.5">

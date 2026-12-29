@@ -3,6 +3,7 @@ import "server-only";
 import { pool } from "../db";
 import type { Role } from "../../config/auth";
 import { isAdmin } from "../../config/auth";
+import { hashPasswordAsync } from "../auth/password";
 
 export type TeamUser = {
   id: string;
@@ -107,6 +108,97 @@ export async function listAllUsers(): Promise<TeamUser[]> {
   return result.rows.map(mapUser);
 }
 
+export type TeamRecord = {
+  id: string;
+  name: string;
+  techLeadId: string;
+};
+
+export async function listTeams(): Promise<TeamRecord[]> {
+  const result = await pool.query(
+    `SELECT id, name, tech_lead_id
+       FROM teams
+      WHERE is_active = TRUE
+      ORDER BY name ASC, id ASC`,
+  );
+  return result.rows.map((row) => ({
+    id: String(row.id),
+    name: String(row.name),
+    techLeadId: String(row.tech_lead_id),
+  }));
+}
+
+export async function createTeam(input: {
+  name: string;
+  techLeadId: number;
+  members: { userId: number; role: Exclude<Role, "admin" | "tech_lead"> }[];
+  createdBy: number;
+}): Promise<{ id: number; name: string; techLeadId: number; assignedCount: number }> {
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+
+    const lead = await client.query(
+      `SELECT id FROM users
+        WHERE id = $1 AND role = 'tech_lead' AND is_active = TRUE AND removed_at IS NULL
+        FOR UPDATE`,
+      [input.techLeadId],
+    );
+    if (!lead.rowCount) throw new Error("Choose an active Tech Lead.");
+
+    const existingTeam = await client.query(
+      "SELECT 1 FROM teams WHERE tech_lead_id = $1 AND is_active = TRUE",
+      [input.techLeadId],
+    );
+    if (existingTeam.rowCount) throw new Error("This Tech Lead already has a team. Choose another Tech Lead.");
+
+    const memberIds = input.members.map((member) => member.userId);
+    if (new Set(memberIds).size !== memberIds.length) {
+      throw new Error("Each member can only be selected once.");
+    }
+
+    if (memberIds.length > 0) {
+      const selected = await client.query(
+        `SELECT id, role FROM users
+          WHERE id = ANY($1::bigint[]) AND is_active = TRUE AND removed_at IS NULL
+          ORDER BY id FOR UPDATE`,
+        [memberIds],
+      );
+      if (selected.rowCount !== memberIds.length) {
+        throw new Error("One or more selected members are inactive or unavailable.");
+      }
+      const actualRoles = new Map(selected.rows.map((row) => [Number(row.id), String(row.role)]));
+      if (input.members.some((member) => actualRoles.get(member.userId) !== member.role)) {
+        throw new Error("A selected member does not match the role group they were chosen from.");
+      }
+    }
+
+    const teamResult = await client.query(
+      `INSERT INTO teams (name, tech_lead_id, created_by)
+       VALUES ($1, $2, $3)
+       RETURNING id`,
+      [input.name, input.techLeadId, input.createdBy],
+    );
+    const teamId = Number(teamResult.rows[0].id);
+
+    if (memberIds.length > 0) {
+      await client.query(
+        `UPDATE users SET team_lead_id = $1, updated_at = now()
+          WHERE id = ANY($2::bigint[])`,
+        [input.techLeadId, memberIds],
+      );
+    }
+
+    await client.query("COMMIT");
+    return { id: teamId, name: input.name, techLeadId: input.techLeadId, assignedCount: memberIds.length };
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
 export async function getUserById(userId: number): Promise<TeamUser | null> {
   const result = await pool.query(
     `SELECT ${TEAM_USER_COLUMNS}
@@ -124,6 +216,7 @@ export async function createTeamMember(input: {
   role: Exclude<Role, "admin">;
   teamLeadId: number | null;
 }): Promise<TeamUser> {
+  const passwordHash = await hashPasswordAsync("Pass@123");
   if (input.role === "tech_lead" && input.teamLeadId !== null) {
     throw new Error("A Tech Lead cannot be assigned to another Tech Lead.");
   }
@@ -139,10 +232,10 @@ export async function createTeamMember(input: {
   try {
     await client.query("BEGIN");
     const result = await client.query(
-      `INSERT INTO users (email, name, role, team_lead_id, is_active)
-       VALUES ($1, $2, $3, $4, TRUE)
+      `INSERT INTO users (email, name, role, team_lead_id, is_active, password_hash, must_change_password)
+       VALUES ($1, $2, $3, $4, TRUE, $5, TRUE)
        RETURNING ${TEAM_USER_COLUMNS}`,
-      [input.email, input.name, input.role, input.teamLeadId],
+      [input.email, input.name, input.role, input.teamLeadId, passwordHash],
     );
     await client.query(
       `INSERT INTO organization_members (organization_id, user_id, member_role, is_active)

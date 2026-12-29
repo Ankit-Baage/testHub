@@ -72,6 +72,7 @@ async function RepoRunDetailContent({ params }: Props) {
             <div className="mt-2 flex flex-wrap items-center gap-2">
               <span className="ui-badge ui-badge-info">{run.sourceType === "LOCAL" ? "Local folder" : "Git URL"}</span>
               {run.sourceType === "GIT" && <span className="ui-badge ui-badge-neutral">{run.branch}</span>}
+              {run.moduleName && <span className="ui-badge ui-badge-info">Module: {run.moduleName} ({run.moduleCode})</span>}
               <StatusBadge value={run.status} />
               {active && <span className="text-xs text-muted">Auto-refreshing every 3s…</span>}
             </div>

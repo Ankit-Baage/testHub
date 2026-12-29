@@ -3,7 +3,7 @@
 export default function manifest(): MetadataRoute.Manifest {
   return {
     name: "DevCrew â€” Team Workspace",
-    short_name: "Task Management Center",
+    short_name: "DevCrew",
     description: "A shared workspace for assigning and tracking work across technical teams.",
     start_url: "/",
     display: "standalone",
@@ -19,4 +19,5 @@ export default function manifest(): MetadataRoute.Manifest {
     ],
   };
 }
+
 

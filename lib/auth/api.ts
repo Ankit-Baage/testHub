@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { auth } from "../../auth";
 import { isAdmin, isTechLead } from "../../config/auth";
 import type { SessionUser } from "./session";
+import { userMustChangePassword } from "./users";
 
 /** API-safe session read: returns null instead of redirecting. */
 export async function getApiSessionUser(): Promise<SessionUser | null> {
@@ -28,6 +29,9 @@ export async function requireApiUser(): Promise<
 > {
   const user = await getApiSessionUser();
   if (!user) return { error: apiError("Authentication required.", 401) };
+  if (await userMustChangePassword(user.id)) {
+    return { error: apiError("Change your temporary password before continuing.", 403) };
+  }
   return { user };
 }
 

@@ -47,6 +47,10 @@ async function RepoRunsContent() {
         <RepoRunsTable
           runs={runs.map((run) => ({
             id: run.id,
+            projectName: run.projectName,
+            projectCode: run.projectCode,
+            moduleName: run.moduleName,
+            moduleCode: run.moduleCode,
             sourceType: run.sourceType,
             repoUrlDisplay: run.repoUrlDisplay,
             branch: run.branch,

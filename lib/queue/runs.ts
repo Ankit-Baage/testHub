@@ -30,7 +30,6 @@ function getQueue(): Queue<RunJobData> {
 export async function enqueueRun(runId: number): Promise<void> {
   const q = getQueue();
   await q.add("run", { runId }, {
-    jobId: `run-${runId}`,
     removeOnComplete: 1000,
     removeOnFail: 1000,
   });

@@ -1,15 +1,15 @@
 ﻿/**
  * Run a test command locally on your workstation and push only the result
- * summary to a deployed Task Management Center instance via POST /api/webhooks/ci.
- * No project folders or source files are ever uploaded or stored in Task Management Center.
+ * summary to a deployed DevCrew instance via POST /api/webhooks/ci.
+ * No project folders or source files are ever uploaded or stored in DevCrew.
  *
  * Usage:
  *   node scripts/push-local-run.mjs --url https://your-app.vercel.app --project 1 --cmd "npm test"
  *
  * Environment variables (or flags):
- *   TESTHUB_URL             Base URL of Task Management Center (e.g. https://testhub.vercel.app)
+ *   TESTHUB_URL             Base URL of DevCrew (e.g. https://testhub.vercel.app)
  *   TESTHUB_WEBHOOK_SECRET  Shared secret matching TESTHUB_WEBHOOK_SECRET on Vercel
- *   TESTHUB_PROJECT_ID      Numeric project ID in Task Management Center
+ *   TESTHUB_PROJECT_ID      Numeric project ID in DevCrew
  *   TESTHUB_ASSIGNMENT_ID   Optional active module assignment ID
  *   TESTHUB_SOURCE          Webhook source name (default: "github-actions")
  */
@@ -127,11 +127,11 @@ async function main() {
 
   const text = await res.text();
   if (!res.ok) {
-    console.error(`Task Management Center webhook failed (${res.status}): ${text}`);
+    console.error(`DevCrew webhook failed (${res.status}): ${text}`);
     process.exit(1);
   }
 
-  console.log(`Recorded in Task Management Center: ${text}`);
+  console.log(`Recorded in DevCrew: ${text}`);
   if (!passed) process.exit(child.status ?? 1);
 }
 
@@ -139,4 +139,5 @@ main().catch((err) => {
   console.error(err);
   process.exit(1);
 });
+
 

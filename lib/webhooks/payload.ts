@@ -9,6 +9,7 @@ export type CiWebhookPayload = {
   runName: string;
   moduleId: number | null;
   assignmentId: number | null;
+  testingAssignmentId?: number | null;
   actor: string;
   branch: string;
   commitSha: string;
@@ -24,7 +25,7 @@ export type CiWebhookPayload = {
 };
 
 const allowedKeys = new Set([
-  "projectId", "source", "event", "externalId", "runName", "moduleId", "assignmentId",
+  "projectId", "source", "event", "externalId", "runName", "moduleId", "assignmentId", "testingAssignmentId",
   "actor", "branch", "commitSha", "pullRequestUrl", "reportUrl", "minimumGateStatus",
   "testSuiteStatus", "testsTotal", "testsPassed", "testsFailed", "testsSkipped", "logs",
 ]);
@@ -132,6 +133,7 @@ export function parseCiWebhookPayload(raw: unknown): CiWebhookPayload {
     runName: rawName || `CI ${input.event}`,
     moduleId: optionalId(input.moduleId, "moduleId"),
     assignmentId: optionalId(input.assignmentId, "assignmentId"),
+    testingAssignmentId: optionalId(input.testingAssignmentId, "testingAssignmentId"),
     actor,
     branch,
     commitSha,

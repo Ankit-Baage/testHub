@@ -118,7 +118,7 @@ export function ProfileForm({
       <div className="border-b border-line bg-gradient-to-r from-soft/80 via-surface to-surface px-6 py-5">
         <h2 className="text-base font-semibold tracking-tight text-ink">Profile details</h2>
         <p className="mt-0.5 text-sm text-muted">
-          Update your photo, full name, role title, and tenure shown across Task Management Center.
+          Update your photo, full name, role title, and tenure shown across DevCrew.
         </p>
       </div>
 
@@ -328,4 +328,5 @@ export function ProfileForm({
     </form>
   );
 }
+
 

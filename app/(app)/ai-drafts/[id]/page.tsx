@@ -65,7 +65,7 @@ async function AiDraftDetailContent({ params }: Props) {
       </div>
 
       <section className="ui-card ui-card-info p-4">
-        <h2 className="font-medium text-blue-900">Verified facts from Task Management Center (snapshot)</h2>
+        <h2 className="font-medium text-blue-900">Verified facts from DevCrew (snapshot)</h2>
         <p className="mt-1 text-xs text-blue-800">
           These values were read from the database when the draft was generated. They are not AI claims.
         </p>
@@ -200,4 +200,5 @@ export default function AiDraftDetailPage({ params }: Props) {
     </Suspense>
   );
 }
+
 

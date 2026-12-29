@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
-import { auth } from "../../../../auth";
+import { requireApiUser } from "../../../../lib/auth/api";
 import { listRemoteBranches, parseAndValidateRepoUrl } from "../../../../lib/repo-runs/git";
+import { isAdmin, isTechLead } from "../../../../config/auth";
 
 export async function POST(request: Request) {
   try {
-    const session = await auth();
-    const user = session?.user;
-    if (!user?.id) {
-      return NextResponse.json({ ok: false, message: "You must be signed in." }, { status: 401 });
-    }
+    const authResult = await requireApiUser();
+    if (authResult.error) return authResult.error;
+    const user = authResult.user;
 
     const body = (await request.json().catch(() => ({}))) as { repoUrl?: string };
     const repo = parseAndValidateRepoUrl(String(body.repoUrl ?? ""));
@@ -22,7 +21,7 @@ export async function POST(request: Request) {
         name: b.name,
         isDefault: b.isDefault,
         protected: b.protected,
-        selectable: user.role === "admin" ? true : !b.protected,
+        selectable: isAdmin(user.role) || isTechLead(user.role) ? true : !b.protected,
       })),
       role: user.role,
     });

@@ -5,7 +5,7 @@ import { AppShell } from "../../components/shell/AppShell";
 import { SidebarNavGroups } from "../../components/shell/SidebarNavGroups";
 import { Avatar } from "../../components/ui/Avatar";
 import { ClickOutsideDetails } from "../../components/ui/ClickOutsideDetails";
-import { isAdmin, isTechLead } from "../../config/auth";
+import { isAdmin, isTechLead, roles } from "../../config/auth";
 import { roleLabel } from "../../lib/auth/role-labels";
 import { requireUser } from "../../lib/auth/session";
 import { getUserProfileById } from "../../lib/auth/users";
@@ -14,7 +14,7 @@ import { signOutAction } from "../../features/auth/actions";
 
 async function SidebarNavSlot() {
   const user = await requireUser();
-  return <SidebarNavGroups isAdmin={isAdmin(user.role)} isTechLead={isTechLead(user.role)} />;
+  return <SidebarNavGroups isAdmin={isAdmin(user.role)} isTechLead={isTechLead(user.role)} isTester={user.role === roles.tester} />;
 }
 
 async function SidebarFooterSlot() {

@@ -25,15 +25,15 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "Task Management Center",
+    default: "DevCrew",
     template: "%s",
   },
   description: "A shared workspace for assigning and tracking work across technical teams.",
-  applicationName: "Task Management Center",
+  applicationName: "DevCrew",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    title: "Task Management Center",
+    title: "DevCrew",
     statusBarStyle: "default",
   },
   icons: {
@@ -62,4 +62,5 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     </html>
   );
 }
+
 

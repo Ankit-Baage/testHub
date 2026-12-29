@@ -9,6 +9,33 @@ export const assignmentStatuses = [
 
 export type AssignmentStatus = (typeof assignmentStatuses)[number];
 
+export const testingTypes = [
+  "UNIT",
+  "INTEGRATION",
+  "SYSTEM_E2E",
+  "ACCEPTANCE",
+  "REGRESSION",
+  "SMOKE",
+  "PERFORMANCE",
+  "SECURITY",
+  "USABILITY_ACCESSIBILITY",
+  "COMPATIBILITY",
+] as const;
+export type TestingType = (typeof testingTypes)[number];
+export type TestingAssignmentStatus = "ASSIGNED" | "IN_PROGRESS" | "UNDER_REVIEW" | "CHANGES_REQUESTED" | "APPROVED";
+export const testingTypeLabels: Record<TestingType, string> = {
+  UNIT: "Unit",
+  INTEGRATION: "Integration",
+  SYSTEM_E2E: "System / end-to-end",
+  ACCEPTANCE: "Acceptance",
+  REGRESSION: "Regression",
+  SMOKE: "Smoke",
+  PERFORMANCE: "Performance",
+  SECURITY: "Security",
+  USABILITY_ACCESSIBILITY: "Usability / accessibility",
+  COMPATIBILITY: "Compatibility",
+};
+
 // Status options shown in the "Change status" modal: every status except the
 // one currently shown in the table, in workflow order.
 export function assignmentOtherStatuses(current: AssignmentStatus): AssignmentStatus[] {
@@ -20,6 +47,35 @@ export const assignmentCompletedStatus: AssignmentStatus = "APPROVED";
 
 export const projectStatuses = ["ACTIVE", "ARCHIVED"] as const;
 export type ProjectStatus = (typeof projectStatuses)[number];
+
+export const projectPhases = ["PLANNING", "DESIGN", "PROGRAMMING", "TESTING", "COMPLETE"] as const;
+export type ProjectPhase = (typeof projectPhases)[number];
+export const projectPhaseLabels: Record<ProjectPhase, string> = {
+  PLANNING: "Planning",
+  DESIGN: "Design",
+  PROGRAMMING: "Programming",
+  TESTING: "Testing",
+  COMPLETE: "Complete",
+};
+
+export const moduleAssignmentPhases = ["DESIGN", "FRONTEND", "BACKEND", "TESTING"] as const;
+export type ModuleAssignmentPhase = (typeof moduleAssignmentPhases)[number];
+export type ModulePhase = "PLANNING" | "DESIGN" | "PROGRAMMING" | "TESTING" | "COMPLETE";
+
+export const modulePhaseLabels: Record<string, string> = {
+  PLANNING: "Planning",
+  DESIGN: "Design",
+  PROGRAMMING: "Programming",
+  TESTING: "Testing",
+  COMPLETE: "Complete",
+};
+
+export const moduleAssignmentPhaseLabels: Record<ModuleAssignmentPhase, string> = {
+  DESIGN: "Design",
+  FRONTEND: "Frontend",
+  BACKEND: "Backend",
+  TESTING: "Testing",
+};
 
 export function isAssignmentStatus(value: string): value is AssignmentStatus {
   return (assignmentStatuses as readonly string[]).includes(value);

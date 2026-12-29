@@ -47,7 +47,7 @@ export async function POST(_request: Request, context: Context) {
       action: `project.repo_${result.action}`,
       details: {
         branch: result.branch,
-        hasTasksFolder: result.hasTasksFolder,
+        hasTestsFolder: result.hasTestsFolder,
       },
     });
 

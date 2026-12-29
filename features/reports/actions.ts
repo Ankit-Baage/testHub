@@ -2,6 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { requireUser, requireAdmin } from "../../lib/auth/session";
+import { isAdmin, isTechLead } from "../../config/auth";
 import { canAccessProject, canAccessModule } from "../../lib/data/access";
 import { pool } from "../../lib/db";
 import { recordActivity } from "../../lib/data/activity";
@@ -218,14 +219,19 @@ export async function addReportCommentAction(_prev: ActionState, formData: FormD
 
 export async function setReportPublishedAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
-    const admin = await requireAdmin();
+    const user = await requireUser();
+    if (!isAdmin(user.role) && !isTechLead(user.role)) return actionFailure("Only a Tech Lead can publish team testing reports.");
     const reportId = parsePositiveId(formData.get("reportId"), "reportId");
     const published = String(formData.get("published") ?? "") === "true";
-    const report = await getReportById(admin, reportId);
+    const report = await getReportById(user, reportId);
     if (!report) return actionFailure("Report not found.");
-    await setReportPublished({ reportId, published, publishedBy: admin.id });
+    if (isTechLead(user.role) && !isAdmin(user.role)) {
+      const owned = await pool.query("SELECT 1 FROM projects WHERE id = $1 AND tech_lead_id = $2", [report.projectId, user.id]);
+      if (!owned.rowCount) return actionFailure("You can only publish reports for your own projects.");
+    }
+    await setReportPublished({ reportId, published, publishedBy: user.id });
     await recordActivity(pool, {
-      actorId: admin.id,
+      actorId: user.id,
       entityType: "test_report",
       entityId: reportId,
       action: published ? "report.published" : "report.unpublished",

@@ -13,6 +13,10 @@ export type RepoRunRow = {
   id: number;
   projectId: number | null;
   projectName: string | null;
+  projectCode: string | null;
+  moduleId: number | null;
+  moduleName: string | null;
+  moduleCode: string | null;
   requestedBy: string;
   requestedByName: string | null;
   sourceType: RepoRunSourceType;
@@ -64,6 +68,10 @@ function mapRun(row: Record<string, unknown>): RepoRunRow {
     id: Number(row.id),
     projectId: row.project_id === null || row.project_id === undefined ? null : Number(row.project_id),
     projectName: row.project_name ? String(row.project_name) : null,
+    projectCode: row.project_code ? String(row.project_code) : null,
+    moduleId: row.module_id === null || row.module_id === undefined ? null : Number(row.module_id),
+    moduleName: row.module_name ? String(row.module_name) : null,
+    moduleCode: row.module_code ? String(row.module_code) : null,
     requestedBy: String(row.requested_by),
     requestedByName: row.requested_by_name ? String(row.requested_by_name) : null,
     sourceType: String(row.source_type ?? "GIT") as RepoRunSourceType,
@@ -114,7 +122,9 @@ function mapStep(row: Record<string, unknown>): RepoRunStepRow {
 }
 
 const RUN_SELECT = `
-  SELECT r.id, r.project_id, p.name AS project_name, r.requested_by, u.name AS requested_by_name,
+  SELECT r.id, r.project_id, p.name AS project_name, p.code AS project_code,
+         r.module_id, m.name AS module_name, m.code AS module_code,
+         r.requested_by, u.name AS requested_by_name,
          r.source_type, r.provider, r.repo_url,
          r.repo_url_display, r.local_path, r.branch, r.default_branch, r.status, r.summary, r.error_summary,
          r.workspace_path, r.log_storage_path, r.report_dir, r.report_generated_at,
@@ -124,6 +134,7 @@ const RUN_SELECT = `
     FROM repo_test_runs r
     LEFT JOIN users u ON u.id = r.requested_by
     LEFT JOIN projects p ON p.id = r.project_id
+    LEFT JOIN modules m ON m.id = r.module_id AND m.project_id = r.project_id
 `;
 
 export async function listRepoRunsForUser(user: AccessUser, limit = 50): Promise<RepoRunRow[]> {
@@ -192,6 +203,7 @@ export async function listRepoRunSteps(runId: number): Promise<RepoRunStepRow[]>
 export type CreateRepoRunInput = {
   requestedBy: string;
   projectId?: number | null;
+  moduleId?: number | null;
   sourceType?: RepoRunSourceType;
   provider: string;
   repoUrl: string;
@@ -205,7 +217,7 @@ function defaultSteps(sourceType: RepoRunSourceType): Array<{ key: RepoRunStepKe
   return [
     { key: "clone", label: sourceType === "LOCAL" ? "Verify local folder" : "Clone repository" },
     { key: "install", label: "Install dependencies" },
-    { key: "minimum_gate", label: "Task Management Center minimum gate" },
+    { key: "minimum_gate", label: "DevCrew minimum gate" },
     { key: "repo_tests", label: "Repository tests" },
   ];
 }
@@ -217,12 +229,13 @@ export async function createRepoRun(input: CreateRepoRunInput): Promise<RepoRunR
     await client.query("BEGIN");
     const runRes = await client.query(
       `INSERT INTO repo_test_runs
-         (requested_by, project_id, source_type, provider, repo_url, repo_url_display, local_path, branch, default_branch, status)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,'QUEUED')
+         (requested_by, project_id, module_id, source_type, provider, repo_url, repo_url_display, local_path, branch, default_branch, status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'QUEUED')
        RETURNING id`,
       [
         input.requestedBy,
         input.projectId ?? null,
+        input.moduleId ?? null,
         sourceType,
         input.provider,
         input.repoUrl,
@@ -271,4 +284,5 @@ export async function requestRepoRunCancel(user: AccessUser, runId: number): Pro
   );
   return (result.rowCount ?? 0) > 0;
 }
+
 

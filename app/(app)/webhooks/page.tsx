@@ -67,7 +67,7 @@ async function WebhooksContent({ searchParams }: Props) {
           <p className="mt-1 text-sm text-muted">
             Send POST requests to <code>/api/webhooks/ci</code> with header{" "}
             <code>x-testhub-webhook-secret</code> and a JSON body: projectId, source, event,
-            externalId, and optional runName, assignmentId, actor, branch, commitSha, pullRequestUrl,
+            externalId, and optional runName, testingAssignmentId, actor, branch, commitSha, pullRequestUrl,
             reportUrl, minimumGateStatus, testSuiteStatus, and test counts. The secret comes from server environment only.
           </p>
           {projects.length === 0 ? (

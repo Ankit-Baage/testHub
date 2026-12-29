@@ -6,6 +6,7 @@ import {
   BarChart3,
   BookOpen,
   CalendarClock,
+  ClipboardCheck,
   FileArchive,
   FileText,
   FolderKanban,
@@ -26,6 +27,7 @@ export type NavIcon =
   | "dashboard"
   | "projects"
   | "testCases"
+  | "testingAssignments"
   | "aiDrafts"
   | "runs"
   | "repoRuns"
@@ -44,6 +46,7 @@ const icons: Record<NavIcon, LucideIcon> = {
   dashboard: LayoutDashboard,
   projects: FolderKanban,
   testCases: ListChecks,
+  testingAssignments: ClipboardCheck,
   aiDrafts: Sparkles,
   runs: PlayCircle,
   repoRuns: GitBranch,

@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { revalidatePath } from "next/cache";
 import { getWebhookSecretHeaderName, hasWebhookSecret, isValidWebhookSecret } from "../../../../lib/webhooks/auth";
 import { parseCiWebhookPayload } from "../../../../lib/webhooks/payload";
 import { recordCiWebhookEvent } from "../../../../lib/data/webhooks";
@@ -43,6 +44,11 @@ export async function POST(request: Request) {
         { error: "No active webhook configuration accepts this payload." },
         { status: 403 },
       );
+    }
+    if (!result.duplicate) {
+      revalidatePath("/testing-assignments");
+      revalidatePath("/my-dashboard");
+      revalidatePath("/projects");
     }
     return NextResponse.json(
       { runId: result.runId, duplicate: result.duplicate },

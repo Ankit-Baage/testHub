@@ -64,6 +64,7 @@ export async function listCiWebhookConfigsForUser(
     where += ` AND (
       EXISTS (SELECT 1 FROM project_assignments pa WHERE pa.project_id = c.project_id AND pa.assignee_id = $${params.length} AND pa.is_active = TRUE)
       OR EXISTS (SELECT 1 FROM test_assignments ta WHERE ta.project_id = c.project_id AND ta.assignee_id = $${params.length} AND ta.is_active = TRUE)
+      OR EXISTS (SELECT 1 FROM testing_assignments qa WHERE qa.project_id = c.project_id AND qa.tester_id = $${params.length} AND qa.is_active = TRUE)
     )`;
   }
   if (projectId) {
@@ -183,6 +184,10 @@ export async function recordCiWebhookEvent(
     }
 
     let moduleId = payload.moduleId;
+    let testingAssignmentId: number | null = payload.testingAssignmentId ?? null;
+    if (payload.assignmentId !== null && testingAssignmentId !== null) {
+      throw new Error("Only one assignment identifier may be provided.");
+    }
     if (payload.assignmentId !== null) {
       const assignment = await client.query(
         `SELECT module_id FROM test_assignments
@@ -195,6 +200,47 @@ export async function recordCiWebhookEvent(
         throw new Error("Assignment does not belong to this module.");
       }
       moduleId = assignmentModuleId;
+    }
+    if (testingAssignmentId === null && payload.branch === "qa/tests") {
+      const activeTestingAssignments = await client.query(
+        `SELECT id, module_id FROM testing_assignments
+          WHERE project_id=$1 AND branch_name=$2 AND is_active=TRUE
+            AND status IN ('ASSIGNED','IN_PROGRESS','CHANGES_REQUESTED')
+            AND ($3::bigint IS NULL OR (scope='MODULE' AND module_id=$3))
+          ORDER BY updated_at DESC, id DESC`,
+        [payload.projectId, payload.branch, moduleId],
+      );
+      if (activeTestingAssignments.rows.length > 1) {
+        throw new Error("More than one active testing assignment matches qa/tests. Send testingAssignmentId with the CI webhook.");
+      }
+      if (activeTestingAssignments.rows[0]) {
+        testingAssignmentId = Number(activeTestingAssignments.rows[0].id);
+        moduleId = activeTestingAssignments.rows[0].module_id === null ? null : Number(activeTestingAssignments.rows[0].module_id);
+      }
+    }
+    let testingAssignment: { id: number; moduleId: number | null; testerId: number; branchName: string } | null = null;
+    if (testingAssignmentId !== null) {
+      const assignment = await client.query(
+        `SELECT id, project_id, module_id, tester_id, branch_name, status
+           FROM testing_assignments
+          WHERE id=$1 AND project_id=$2 AND is_active=TRUE
+          FOR UPDATE`,
+        [testingAssignmentId, payload.projectId],
+      );
+      if (!assignment.rows[0]) throw new Error("Testing assignment does not belong to this project.");
+      if (String(assignment.rows[0].status) === "APPROVED") throw new Error("This testing assignment is already approved.");
+      if (String(assignment.rows[0].branch_name) !== payload.branch) throw new Error("Webhook branch does not match the testing assignment.");
+      const assignmentModuleId = assignment.rows[0].module_id === null ? null : Number(assignment.rows[0].module_id);
+      if (moduleId !== null && moduleId !== assignmentModuleId) {
+        throw new Error("Testing assignment does not belong to this module.");
+      }
+      moduleId = assignmentModuleId;
+      testingAssignment = {
+        id: Number(assignment.rows[0].id),
+        moduleId: assignmentModuleId,
+        testerId: Number(assignment.rows[0].tester_id),
+        branchName: String(assignment.rows[0].branch_name),
+      };
     }
     if (moduleId !== null) {
       const mod = await client.query(
@@ -213,14 +259,14 @@ export async function recordCiWebhookEvent(
     const summary = `CI webhook ${payload.event} from ${source} (external run ${payload.externalId}).${gate}${suite}${counts}`.slice(0, 2000);
     const run = await client.query(
       `INSERT INTO test_runs
-        (project_id, module_id, assignment_id, source, status, trigger, name, command_label, summary,
+        (project_id, module_id, assignment_id, testing_assignment_id, source, status, trigger, name, command_label, summary,
          external_source, external_run_id, external_actor, branch, commit_sha, pull_request_url, report_url,
          minimum_gate_status, test_suite_status, tests_total, tests_passed, tests_failed, tests_skipped,
          started_at, finished_at)
-       VALUES ($1,$2,$3,'AUTOMATED',$4,'WEBHOOK',$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,now(),now())
+       VALUES ($1,$2,$3,$4,'AUTOMATED',$5,'WEBHOOK',$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,now(),now())
        RETURNING id`,
       [
-        payload.projectId, moduleId, payload.assignmentId, statusByEvent[payload.event], payload.runName,
+        payload.projectId, moduleId, payload.assignmentId, testingAssignmentId, statusByEvent[payload.event], payload.runName,
         commandLabel, summary, source, payload.externalId, payload.actor, payload.branch, payload.commitSha,
         payload.pullRequestUrl, payload.reportUrl, payload.minimumGateStatus, payload.testSuiteStatus,
         payload.testsTotal, payload.testsPassed, payload.testsFailed, payload.testsSkipped,
@@ -230,6 +276,49 @@ export async function recordCiWebhookEvent(
 
     if (payload.logs) {
       await persistWebhookLogs(client, runId, payload.logs);
+    }
+
+    if (testingAssignment && payload.event !== "RUN_CANCELLED") {
+      const runOutcome = payload.event === "RUN_COMPLETED" ? "completed" : "failed";
+      const testOutcome = payload.testSuiteStatus || (payload.event === "RUN_COMPLETED" ? "PASSED" : "FAILED");
+      const summaryParts = [
+        `${payload.runName} ${runOutcome}.`,
+        `Test suite: ${testOutcome.toLowerCase()}.`,
+        payload.minimumGateStatus ? `Minimum gate: ${payload.minimumGateStatus.toLowerCase()}.` : "",
+        payload.testsTotal === null ? "" : `Tests: ${payload.testsPassed} passed, ${payload.testsFailed} failed, ${payload.testsSkipped} skipped of ${payload.testsTotal}.`,
+      ].filter(Boolean);
+      const reportSummary = summaryParts.join(" ").slice(0, 4000);
+      const findings = [
+        `Automated result: ${payload.event}.`,
+        payload.minimumGateStatus ? `Minimum gate: ${payload.minimumGateStatus}.` : "",
+        payload.testSuiteStatus ? `Test suite: ${payload.testSuiteStatus}.` : "",
+        payload.testsTotal === null ? "" : `Test counts: ${payload.testsPassed} passed, ${payload.testsFailed} failed, ${payload.testsSkipped} skipped, ${payload.testsTotal} total.`,
+      ].filter(Boolean).join("\n");
+      await client.query(
+        `INSERT INTO testing_assignment_submissions
+          (assignment_id, submitted_by, summary, findings, report_url, branch, commit_sha)
+         VALUES ($1,$2,$3,$4,$5,$6,$7)`,
+        [testingAssignment.id, testingAssignment.testerId, reportSummary, findings, payload.reportUrl, testingAssignment.branchName, payload.commitSha],
+      );
+      await client.query(
+        `UPDATE testing_assignments SET status='UNDER_REVIEW', updated_at=now()
+          WHERE id=$1 AND is_active=TRUE AND status <> 'APPROVED'`,
+        [testingAssignment.id],
+      );
+      await client.query(
+        `INSERT INTO activity_log (actor_id, entity_type, entity_id, action, details)
+         VALUES ($1, 'testing_assignment', $2, 'testing_assignment.submitted', $3::jsonb)`,
+        [testingAssignment.testerId, testingAssignment.id, JSON.stringify({
+          projectId: payload.projectId,
+          moduleId: testingAssignment.moduleId,
+          automated: true,
+          runId,
+          event: payload.event,
+          branch: testingAssignment.branchName,
+          commitSha: payload.commitSha,
+          reportUrl: payload.reportUrl,
+        })],
+      );
     }
 
     await client.query(

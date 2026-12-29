@@ -4,15 +4,25 @@ import Link from "next/link";
 import { FolderKanban } from "lucide-react";
 import { createUiColumnHelper, DataTable, type UiColumnDef } from "../../components/ui/DataTable";
 import { StatusBadge } from "../../components/ui/StatusBadge";
+import { ProjectEditModal } from "../../modules/lead/projects/ProjectEditModal";
+import { ProjectDeleteButton } from "../../modules/lead/projects/ProjectDeleteButton";
+import { projectPhaseLabels } from "../../lib/data/types";
+import type { ProjectAssigneeOption } from "../../modules/lead/projects/project-phase-assignees";
 
 export type ProjectOverviewRow = {
   id: number;
   name: string;
   code: string;
   status: string;
+  phase: string;
+  assignedMemberIds: string[];
+  assignedMemberNames: string[];
   assignedAt: string;
   techLeadNames: string[];
   completionPercent: number;
+  description: string | null;
+  sourceType: string | null;
+  sourceLocation: string | null;
 };
 
 function progressStatus(row: ProjectOverviewRow): string {
@@ -29,7 +39,8 @@ function progressLabel(row: ProjectOverviewRow): string {
 
 const helper = createUiColumnHelper<ProjectOverviewRow>();
 
-const columns: UiColumnDef<ProjectOverviewRow>[] = [
+function projectColumns(isTechLead: boolean, members: ProjectAssigneeOption[]): UiColumnDef<ProjectOverviewRow>[] {
+  const result: UiColumnDef<ProjectOverviewRow>[] = [
   helper.accessor("id", {
     header: "ID",
     cell: (info) => <span className="font-mono text-xs text-muted">#{info.getValue()}</span>,
@@ -48,15 +59,33 @@ const columns: UiColumnDef<ProjectOverviewRow>[] = [
       );
     },
   }),
-  helper.accessor("techLeadNames", {
-    header: "Team Lead",
+  helper.accessor("phase", {
+    header: "Project phase",
+    cell: (info) => <span className="text-sm font-medium text-ink">{projectPhaseLabels[info.getValue() as keyof typeof projectPhaseLabels] ?? info.getValue()}</span>,
+  }),
+  helper.accessor("assignedMemberNames", {
+    header: "Assigned To",
     enableSorting: false,
     cell: (info) => {
       const names = info.getValue();
-      if (!names || names.length === 0) return <span className="text-muted">Unassigned</span>;
-      return <span className="text-sm text-ink">{names.join(", ")}</span>;
+      return <span className="text-sm text-ink">{names.length ? names.join(", ") : "Not assigned"}</span>;
     },
   }),
+  ];
+
+  if (!isTechLead) {
+    result.push(helper.accessor("techLeadNames", {
+      header: "Team Lead",
+      enableSorting: false,
+      cell: (info) => {
+        const names = info.getValue();
+        if (!names || names.length === 0) return <span className="text-muted">Unassigned</span>;
+        return <span className="text-sm text-ink">{names.join(", ")}</span>;
+      },
+    }));
+  }
+
+  result.push(
   helper.accessor("completionPercent", {
     header: "% Completion",
     cell: (info) => {
@@ -80,9 +109,21 @@ const columns: UiColumnDef<ProjectOverviewRow>[] = [
     header: "Assigned date",
     cell: (info) => <span className="text-muted">{info.getValue() || "—"}</span>,
   }),
-];
+  );
 
-export function ProjectsOverviewTable({ projects }: { projects: ProjectOverviewRow[] }) {
+  if (isTechLead) {
+    result.push(helper.display({
+      id: "actions",
+      header: "Actions",
+      enableSorting: false,
+      cell: ({ row }) => <div className="flex items-center gap-2"><ProjectEditModal project={row.original} members={members} /><ProjectDeleteButton projectId={row.original.id} projectName={row.original.name} /></div>,
+    }));
+  }
+  return result;
+}
+
+export function ProjectsOverviewTable({ projects, isTechLead = false, members = [] }: { projects: ProjectOverviewRow[]; isTechLead?: boolean; members?: ProjectAssigneeOption[] }) {
+  const columns = projectColumns(isTechLead, members);
   return (
     <div className="space-y-4">
       <div className="hidden md:block">
@@ -90,7 +131,7 @@ export function ProjectsOverviewTable({ projects }: { projects: ProjectOverviewR
           data={projects}
           columns={columns}
           getRowId={(row) => String(row.id)}
-          searchPlaceholder="Search projects by name, code, or team lead..."
+          searchPlaceholder={isTechLead ? "Search projects by name or code..." : "Search projects by name, code, or team lead..."}
           emptyTitle="No projects to show"
           emptyDescription="Projects assigned to you will appear here."
           caption="Projects overview"
@@ -106,7 +147,8 @@ export function ProjectsOverviewTable({ projects }: { projects: ProjectOverviewR
             const pct = project.completionPercent;
             const bar = pct >= 100 ? "bg-emerald-500" : pct > 0 ? "bg-amber-500" : "bg-slate-300";
             return (
-              <Link key={project.id} href={`/projects/${project.id}`} className="ui-card block p-4 no-underline transition hover:border-brand/30 hover:bg-brand-soft/10">
+              <article key={project.id} className="ui-card overflow-hidden transition hover:border-brand/30">
+                <Link href={`/projects/${project.id}`} className="block p-4 no-underline hover:bg-brand-soft/10">
                 <div className="flex items-start justify-between gap-3">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
@@ -116,20 +158,25 @@ export function ProjectsOverviewTable({ projects }: { projects: ProjectOverviewR
                       <div className="min-w-0">
                         <p className="truncate text-sm font-semibold text-ink">{project.name}</p>
                         <p className="font-mono text-[11px] text-muted">{project.code}</p>
+                        <p className="mt-1 text-xs font-medium text-brand">{projectPhaseLabels[project.phase as keyof typeof projectPhaseLabels] ?? project.phase}</p>
                       </div>
                     </div>
                   </div>
                   <span className="font-mono text-xs text-muted">#{project.id}</span>
                 </div>
 
-                <div className="mt-4 grid grid-cols-2 gap-3 text-xs">
-                  <div>
+                <div className={`mt-4 grid gap-3 text-xs ${isTechLead ? "grid-cols-1" : "grid-cols-2"}`}>
+                  {!isTechLead && <div>
                     <p className="font-semibold uppercase tracking-wider text-muted">Team Lead</p>
                     <p className="mt-1 text-sm text-ink">{project.techLeadNames.length ? project.techLeadNames.join(", ") : "Unassigned"}</p>
-                  </div>
+                  </div>}
                   <div>
                     <p className="font-semibold uppercase tracking-wider text-muted">Assigned date</p>
                     <p className="mt-1 text-sm text-ink">{project.assignedAt || "—"}</p>
+                  </div>
+                  <div>
+                    <p className="font-semibold uppercase tracking-wider text-muted">Assigned To</p>
+                    <p className="mt-1 text-sm text-ink">{project.assignedMemberNames.length ? project.assignedMemberNames.join(", ") : "Not assigned"}</p>
                   </div>
                 </div>
 
@@ -142,7 +189,9 @@ export function ProjectsOverviewTable({ projects }: { projects: ProjectOverviewR
                     <div className={`h-full rounded-full ${bar}`} style={{ width: `${pct}%` }} />
                   </div>
                 </div>
-              </Link>
+                </Link>
+                {isTechLead && <div className="flex justify-end gap-2 border-t border-line px-4 py-3"><ProjectEditModal project={project} members={members} /><ProjectDeleteButton projectId={project.id} projectName={project.name} /></div>}
+              </article>
             );
           })
         )}

@@ -6,6 +6,9 @@ import { redirect } from "next/navigation";
 import { authCookies, authPaths, authSession, isAdmin, isTechLead } from "../../config/auth";
 import { signIn, signOut } from "../../auth";
 import { findActiveUserByEmail } from "../../lib/auth/users";
+import { hashPasswordAsync } from "../../lib/auth/password";
+import { updateUserPasswordHash } from "../../lib/auth/users";
+import { requireUser } from "../../lib/auth/session";
 import {
   buildResetUrl,
   consumePasswordResetToken,
@@ -37,9 +40,10 @@ export async function login(formData: FormData) {
     : user && isTechLead(user.role)
       ? authPaths.leadHome
       : authPaths.testerHome;
+  const signInDestination = user?.mustChangePassword ? authPaths.changePassword : destination;
 
   try {
-    await signIn("credentials", { email, password, redirectTo: destination });
+    await signIn("credentials", { email, password, redirectTo: signInDestination });
   } catch (error) {
     if (error instanceof AuthError) redirect("/login?error=1");
     throw error;
@@ -86,6 +90,7 @@ export async function loginWithStateAction(
       : user && isTechLead(user.role)
         ? authPaths.leadHome
         : authPaths.testerHome;
+    if (user?.mustChangePassword) destination = authPaths.changePassword;
   } catch {
     return {
       ok: false,
@@ -179,6 +184,40 @@ export async function signOutAction() {
   await signOut({ redirectTo: authPaths.login });
 }
 
+export async function changeTemporaryPasswordAction(
+  _prev: ActionState,
+  formData: FormData,
+): Promise<ActionState> {
+  const user = await requireUser({ allowPasswordChange: true });
+  const password = String(formData.get("newPassword") ?? "");
+  const confirmPassword = String(formData.get("confirmPassword") ?? "");
+  const validationError = validateNewPassword(password, confirmPassword);
+  if (validationError) return actionFailure(validationError);
+  if (password === "Pass@123") return actionFailure("Choose a password different from the temporary password.");
+
+  try {
+    const passwordHash = await hashPasswordAsync(password);
+    await updateUserPasswordHash(user.id, passwordHash);
+    await recordActivity(pool, {
+      actorId: user.id,
+      entityType: "user",
+      entityId: Number(user.id),
+      action: "user.initial_password_changed",
+      details: {},
+    });
+  } catch (error) {
+    console.error("Initial password change failed:", error);
+    return actionFailure("Could not update your password. Please try again.");
+  }
+
+  const destination = isAdmin(user.role)
+    ? authPaths.home
+    : isTechLead(user.role)
+      ? authPaths.leadHome
+      : authPaths.testerHome;
+  redirect(destination);
+}
+
 export async function requestPasswordResetAction(
   _prev: ActionState,
   formData: FormData,
@@ -220,7 +259,7 @@ export async function requestPasswordResetAction(
       // Local-first delivery hook: print the single-use reset link in the server
       // terminal in non-production environments until SMTP is configured.
       if (process.env.NODE_ENV !== "production") {
-        console.info(`[Task Management Center password reset] ${user.email}: ${resetUrl}`);
+        console.info(`[DevCrew password reset] ${user.email}: ${resetUrl}`);
       }
     }
   } catch (error) {
@@ -278,4 +317,5 @@ export async function resetPasswordAction(
 
   redirect("/login?reset=1");
 }
+
 

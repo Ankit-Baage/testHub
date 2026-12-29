@@ -6,7 +6,7 @@ type DevCrewMarkProps = {
   priority?: boolean;
 };
 
-export function DevCrewMark({ className = "h-6 w-6", alt = "Task Management Center", priority = false }: DevCrewMarkProps) {
+export function DevCrewMark({ className = "h-6 w-6", alt = "DevCrew", priority = false }: DevCrewMarkProps) {
   return (
     <Image
       src="/logo__login.png"
@@ -18,4 +18,5 @@ export function DevCrewMark({ className = "h-6 w-6", alt = "Task Management Cent
     />
   );
 }
+
 

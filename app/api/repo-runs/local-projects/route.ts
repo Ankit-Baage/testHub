@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { auth } from "../../../../auth";
+import { requireApiUser } from "../../../../lib/auth/api";
 import {
   getAllowedLocalRoots,
   listAllowedLocalProjects,
@@ -8,10 +8,8 @@ import {
 
 export async function POST(request: Request) {
   try {
-    const session = await auth();
-    if (!session?.user?.id) {
-      return NextResponse.json({ ok: false, message: "You must be signed in." }, { status: 401 });
-    }
+    const authResult = await requireApiUser();
+    if (authResult.error) return authResult.error;
 
     const roots = getAllowedLocalRoots();
     const projects = listAllowedLocalProjects(roots);

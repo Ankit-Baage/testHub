@@ -30,7 +30,7 @@ export type VerifiedCase = {
   steps: VerifiedCaseStep[];
 };
 
-/** Snapshot of real Task Management Center records shown to the model as verified facts. */
+/** Snapshot of real DevCrew records shown to the model as verified facts. */
 export type AiProjectContext = {
   generatedAt: string;
   project: {
@@ -54,4 +54,5 @@ export type AiDraftSuggestion = {
   testType: AiTestType;
   steps: VerifiedCaseStep[];
 };
+
 

@@ -11,6 +11,7 @@ const ROUTE_TITLES: [string, string][] = [
   ["/dashboard", "Admin Dashboard"],
   ["/my-dashboard", "My Dashboard"],
   ["/projects", "Projects"],
+  ["/testing-assignments", "Testing Assignments"],
   ["/test-cases", "Test Cases"],
   ["/ai-drafts", "AI Drafts"],
   ["/runs", "Automation Runs"],
@@ -77,17 +78,17 @@ export function AppShell({
   }, [mobileOpen]);
 
   return (
-    <div className="min-h-screen bg-canvas lg:flex">
+    <div className="min-h-screen bg-canvas">
       {/* Desktop persistent left sidebar (lg+) */}
       <aside
         aria-label="Sidebar navigation"
-        className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[268px] lg:shrink-0 lg:flex-col lg:border-r lg:border-white/10 lg:bg-gradient-to-b lg:from-brand-navy-deep lg:via-brand-navy lg:to-brand-night"
+        className="hidden lg:fixed lg:inset-y-0 lg:left-0 lg:z-40 lg:flex lg:h-screen lg:w-[268px] lg:flex-col lg:border-r lg:border-white/10 lg:bg-gradient-to-b lg:from-brand-navy-deep lg:via-brand-navy lg:to-brand-night"
       >
         <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-5">
           <Link
             href="/"
             className="flex items-center gap-3 no-underline"
-            aria-label="Task Management Center home"
+            aria-label="DevCrew home"
           >
             <DevCrewMark className="h-9 w-9 shadow-md shadow-brand/20" alt="" />
             <div className="min-w-0 leading-tight">
@@ -168,7 +169,7 @@ export function AppShell({
       )}
 
       {/* Main application column */}
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-screen min-w-0 flex-col lg:ml-[268px]">
         <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-4 border-b border-line bg-surface/85 px-4 backdrop-blur-md sm:px-6 lg:px-8">
           <div className="flex min-w-0 items-center gap-3">
             <button
@@ -181,7 +182,7 @@ export function AppShell({
             </button>
 
             <div className="flex items-center gap-2 lg:hidden">
-              <DevCrewMark className="h-7 w-7" alt="Task Management Center" />
+              <DevCrewMark className="h-7 w-7" alt="DevCrew" />
             </div>
 
             <div className="min-w-0">
@@ -207,4 +208,5 @@ export function AppShell({
     </div>
   );
 }
+
 

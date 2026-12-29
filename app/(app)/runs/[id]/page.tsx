@@ -58,6 +58,7 @@ async function RunDetailContent({ params }: Props) {
           {run.externalActor && <div><dt className="text-muted">Pushed by</dt><dd>{run.externalActor}</dd></div>}
           {run.branch && <div><dt className="text-muted">Branch / commit</dt><dd className="font-mono">{run.branch} · {run.commitSha.slice(0, 12) || "—"}</dd></div>}
           {run.assignmentId && <div><dt className="text-muted">Assigned module work</dt><dd><Link href="/work" className="underline">Assignment #{run.assignmentId}</Link>{run.moduleId ? ` · module #${run.moduleId}` : ""}</dd></div>}
+          {run.testingAssignmentId && <div><dt className="text-muted">Testing assignment</dt><dd><Link href="/testing-assignments" className="underline">Assignment #{run.testingAssignmentId}</Link></dd></div>}
           {(run.minimumGateStatus || run.testSuiteStatus) && <div><dt className="text-muted">Gate / module tests</dt><dd>{run.minimumGateStatus || "—"} / {run.testSuiteStatus || "—"}</dd></div>}
           {run.testsTotal !== null && <div><dt className="text-muted">Test counts</dt><dd>{run.testsPassed} passed · {run.testsFailed} failed · {run.testsSkipped} skipped / {run.testsTotal}</dd></div>}
           {run.pullRequestUrl && <div><dt className="text-muted">Pull request</dt><dd><a className="underline" href={run.pullRequestUrl} target="_blank" rel="noreferrer">Open pull request ↗</a></dd></div>}

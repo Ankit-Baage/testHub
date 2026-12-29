@@ -466,7 +466,7 @@ Notes:
 Implemented and verified with the approved MVP boundaries (trusted repos, local worker folder, server-configured credentials only, no source upload, no arbitrary UI shell commands):
 - Added additive migration `db/migrations/012_repo_test_runs.sql` (`repo_test_runs`, `repo_test_run_steps`) and applied it locally.
 - Added HTTPS/SSH URL validation and allowlisting (`lib/repo-runs/git.ts`), `git ls-remote` branch discovery/default-branch detection, protected-branch role checks (tester cannot select main/master; admin can), and credential redaction.
-- Added scoped repo-run data layer, queue producer (`testhub-repo-runs`), and worker pipeline: shallow clone â†’ install if `package.json` â†’ Task Management Center minimum gate (available repo scripts/audit) â†’ repo tests (`npm test`), with skip reasons including `No test found`, step logs/durations, cancellation, 15m/30m limits, workspace cleanup, and persisted log artifact.
+- Added scoped repo-run data layer, queue producer (`testhub-repo-runs`), and worker pipeline: shallow clone â†’ install if `package.json` â†’ DevCrew minimum gate (available repo scripts/audit) â†’ repo tests (`npm test`), with skip reasons including `No test found`, step logs/durations, cancellation, 15m/30m limits, workspace cleanup, and persisted log artifact.
 - Added `/repo-runs` list/start UI with paste URL â†’ load branches â†’ select branch â†’ start, and `/repo-runs/[id]` detail with animated step timeline, status badges, durations, logs, and 3-second auto-refresh while active. Added nav/topbar labels, API auth tests, URL/branch/planner tests, and `.env.example`/README documentation.
 
 Verification performed:
@@ -539,4 +539,5 @@ Manual smoke tests per phase are listed in that phase's exit criteria. No phase 
 | 2 | Shared password source, hashing, admin password, identifier format | **Env var + salted hash, separate admin password, email login** (approved) | Phase 2 design; no credential in source/frontend |
 | 3 | Fresh `testhub` DB vs in-place legacy migration | **Fresh `testhub` DB** (approved) | Phase 1 creates new DB; legacy DB untouched |
 | 4 | Rename `member` role â†’ `tester` | _Assumed yes â€” tell me if you disagree_ | Auth types, DB values, guards |
+
 

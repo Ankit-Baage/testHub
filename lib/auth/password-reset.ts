@@ -122,6 +122,7 @@ export async function consumePasswordResetToken(input: {
     await client.query(
       `UPDATE users
           SET password_hash = $2,
+              must_change_password = FALSE,
               updated_at = now()
         WHERE id = $1`,
       [userId, passwordHash],

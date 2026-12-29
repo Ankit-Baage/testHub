@@ -28,16 +28,29 @@ export async function loadGrants(userId: string): Promise<{
     ),
   ]);
 
+  const [testingProjects, testingModules] = await Promise.all([
+    pool.query(
+      `SELECT project_id AS project_id, tester_id AS assignee_id FROM testing_assignments
+        WHERE is_active = TRUE AND scope = 'PROJECT' AND tester_id = $1`,
+      [userId],
+    ),
+    pool.query(
+      `SELECT module_id, project_id, tester_id AS assignee_id FROM testing_assignments
+        WHERE is_active = TRUE AND scope = 'MODULE' AND tester_id = $1`,
+      [userId],
+    ),
+  ]);
+
   return {
     projectGrants: projects.rows.map((row) => ({
       projectId: Number(row.project_id),
       assigneeId: String(row.assignee_id),
-    })),
+    })).concat(testingProjects.rows.map((row) => ({ projectId: Number(row.project_id), assigneeId: String(row.assignee_id) }))),
     moduleGrants: modules.rows.map((row) => ({
       moduleId: Number(row.module_id),
       projectId: Number(row.project_id),
       assigneeId: String(row.assignee_id),
-    })),
+    })).concat(testingModules.rows.map((row) => ({ moduleId: Number(row.module_id), projectId: Number(row.project_id), assigneeId: String(row.assignee_id) }))),
   };
 }
 
@@ -74,7 +87,13 @@ export async function canAccessProject(
       LIMIT 1`,
     [projectId, user.id],
   );
-  return (result.rowCount ?? 0) > 0;
+  if ((result.rowCount ?? 0) > 0) return true;
+  const testingAssignment = await pool.query(
+    `SELECT 1 FROM testing_assignments
+      WHERE is_active = TRUE AND project_id = $1 AND tester_id = $2 LIMIT 1`,
+    [projectId, user.id],
+  );
+  return (testingAssignment.rowCount ?? 0) > 0;
 }
 
 export async function canAccessModule(

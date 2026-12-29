@@ -55,7 +55,7 @@ async function GuideContent() {
   return (
     <main className="space-y-7">
       <PageHeader
-        title="How to use Task Management Center"
+        title="How to use DevCrew"
         description="Step-by-step playbook for Tech Leads and QA Testers covering every workflowâ€”projects, manual testing, QA reports, local runs, and GitHub CI."
         icon={BookOpen}
       />
@@ -281,7 +281,7 @@ async function GuideContent() {
                 4. Automated Runs: Local Projects &amp; GitHub Repositories
               </h2>
               <p className="text-xs text-muted">
-                Test both local laptop codebases and GitHub repos without ever storing source folders in Task Management Center.
+                Test both local laptop codebases and GitHub repos without ever storing source folders in DevCrew.
               </p>
             </div>
           </div>
@@ -300,7 +300,7 @@ async function GuideContent() {
               Option A: Testing a Local Project (No Folder Upload)
             </p>
             <ol className="mt-2.5 space-y-2 text-xs leading-relaxed text-muted">
-              <li>1. Tech Lead enables a webhook source (e.g. <code>local-cli</code>) for the project under <strong>Webhooks</strong>.</li>
+              <li>1. Admin configures a webhook source (e.g. <code>local-cli</code>) for the project under <strong>Webhooks</strong>.</li>
               <li>2. Tester runs tests locally on their laptop using the push-runner command:</li>
             </ol>
             <div className="mt-2.5 rounded-xl border border-line bg-surface p-3 font-mono text-[11px] text-ink overflow-x-auto">
@@ -313,7 +313,7 @@ async function GuideContent() {
               </code>
             </div>
             <p className="mt-2 text-xs text-muted">
-              Only the pass/fail result and run name are sent to Task Management Centerâ€”your project folder stays on your laptop.
+              Only the pass/fail result and run name are sent to DevCrewâ€”your project folder stays on your laptop.
             </p>
           </div>
 
@@ -323,28 +323,12 @@ async function GuideContent() {
               Option B: Testing via GitHub Repository
             </p>
             <ol className="mt-2.5 space-y-2 text-xs leading-relaxed text-muted">
-              <li>1. Tech Lead enables a webhook source (e.g. <code>github-actions</code>) for the project under <strong>Webhooks</strong>.</li>
-              <li>2. Tester clicks the repo link on the project or dashboard to clone/pull locally, writes tests in <code>tasks/</code>, and pushes to a branch like <code>qa/tests/auth</code>.</li>
-              <li>3. In your GitHub repo&apos;s workflow, after tests finish, send a <code>POST</code> request to <code>/api/webhooks/ci</code> with header <code>x-testhub-webhook-secret</code>:</li>
+              <li>1. The Tech Lead prepares the project&apos;s <code>qa/tests</code> base branch and creates a testing assignment. DevCrew gives that assignment its own <code>qa/tests/assignment-&lt;id&gt;</code> branch.</li>
+              <li>2. Tester opens the assignment&apos;s <strong>Clone locally</strong> instructions, writes tests in the repository&apos;s test folder, then commits and pushes the assignment branch.</li>
+              <li>3. GitHub Actions runs the repo checks and posts the result to DevCrew. Configure <code>TESTHUB_URL</code> and <code>TESTHUB_PROJECT_ID</code> as repository variables and <code>TESTHUB_WEBHOOK_SECRET</code> as a repository secret.</li>
             </ol>
-            <pre className="mt-2.5 rounded-xl border border-line bg-surface p-3 font-mono text-[11px] text-ink overflow-x-auto">
-{`{
-  "projectId": 1,
-  "moduleId": 2,
-  "assignmentId": 5,
-  "source": "github-actions",
-  "event": "RUN_COMPLETED",
-  "externalId": "gh-run-12345",
-  "runName": "CI: qa/tests/auth",
-  "branch": "qa/tests/auth",
-  "testsTotal": 12,
-  "testsPassed": 12,
-  "testsFailed": 0,
-  "testsSkipped": 0
-}`}
-            </pre>
             <p className="mt-2 text-xs text-muted">
-              Use <code>RUN_COMPLETED</code> on pass, <code>RUN_FAILED</code> on failure, or <code>RUN_CANCELLED</code> if aborted.
+              The workflow branch name identifies the assignment. DevCrew saves the CI result as its report and moves the assignment to <strong>Under Review</strong>, where the tester and Tech Lead can see it.
             </p>
           </div>
         </div>
@@ -408,4 +392,5 @@ export default function GuidePage() {
     </Suspense>
   );
 }
+
 

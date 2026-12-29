@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import {
   columnFilteringFeature,
   createColumnHelper,
@@ -42,6 +43,7 @@ type Props<TData extends RowData> = {
   data: TData[];
   columns: UiColumnDef<TData>[];
   getRowId?: (row: TData) => string;
+  getRowHref?: (row: TData) => string;
   searchPlaceholder?: string;
   emptyTitle?: string;
   emptyDescription?: string;
@@ -59,6 +61,7 @@ export function DataTable<TData extends RowData>({
   data,
   columns,
   getRowId,
+  getRowHref,
   searchPlaceholder = "Search rows...",
   emptyTitle = "Nothing here yet",
   emptyDescription,
@@ -72,6 +75,7 @@ export function DataTable<TData extends RowData>({
 }: Props<TData>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
+  const router = useRouter();
 
   const table = useTable({
     features: uiTableFeatures,
@@ -169,15 +173,35 @@ export function DataTable<TData extends RowData>({
               ))}
             </thead>
             <tbody className="animate-fade-in">
-              {rows.map((row) => (
-                <tr key={row.id} className="ui-row">
+              {rows.map((row) => {
+                const rowHref = getRowHref?.(row.original);
+                return (
+                <tr
+                  key={row.id}
+                  className={`ui-row${rowHref ? " cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand" : ""}`}
+                  tabIndex={rowHref ? 0 : undefined}
+                  aria-label={rowHref ? "Open run details" : undefined}
+                  onClick={rowHref ? (event) => {
+                    const target = event.target;
+                    if (target instanceof Element && target.closest("a, button, input, select, textarea")) return;
+                    router.push(rowHref);
+                  } : undefined}
+                  onKeyDown={rowHref ? (event) => {
+                    if (event.target !== event.currentTarget) return;
+                    if (event.key === "Enter" || event.key === " ") {
+                      event.preventDefault();
+                      router.push(rowHref);
+                    }
+                  } : undefined}
+                >
                   {row.getAllCells().map((cell) => (
                     <td key={cell.id} className="ui-td text-center">
                       <table.FlexRender cell={cell} />
                     </td>
                   ))}
                 </tr>
-              ))}
+                );
+              })}
             </tbody>
           </table>
         </div>

@@ -1,16 +1,14 @@
 import { NextResponse } from "next/server";
-import { auth } from "../../../../../auth";
+import { requireApiUser } from "../../../../../lib/auth/api";
 import { getRepoRunById } from "../../../../../lib/data/repo-runs";
 import { readRunReportFile } from "../../../../../lib/data/run-reports";
 
 type Props = { params: Promise<{ id: string }> };
 
 export async function GET(request: Request, { params }: Props) {
-  const session = await auth();
-  const user = session?.user;
-  if (!user?.id) {
-    return NextResponse.json({ ok: false, message: "You must be signed in." }, { status: 401 });
-  }
+  const authResult = await requireApiUser();
+  if (authResult.error) return authResult.error;
+  const user = authResult.user;
 
   const { id } = await params;
   const runId = Number(id);
