@@ -1,4 +1,4 @@
-export const aiPriorities = ["LOW", "MEDIUM", "HIGH", "CRITICAL"] as const;
+﻿export const aiPriorities = ["LOW", "MEDIUM", "HIGH", "CRITICAL"] as const;
 export const aiTestTypes = ["MANUAL", "AUTOMATED"] as const;
 export const aiDraftStatuses = ["GENERATED", "EDITED", "APPROVED", "REJECTED"] as const;
 
@@ -30,7 +30,7 @@ export type VerifiedCase = {
   steps: VerifiedCaseStep[];
 };
 
-/** Snapshot of real TestHub records shown to the model as verified facts. */
+/** Snapshot of real Task Management Center records shown to the model as verified facts. */
 export type AiProjectContext = {
   generatedAt: string;
   project: {
@@ -54,3 +54,4 @@ export type AiDraftSuggestion = {
   testType: AiTestType;
   steps: VerifiedCaseStep[];
 };
+

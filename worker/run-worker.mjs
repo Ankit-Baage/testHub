@@ -1,5 +1,5 @@
-/**
- * TestHub run worker (separate process).
+﻿/**
+ * Task Management Center run worker (separate process).
  * - Pulls jobs from BullMQ/Redis
  * - Executes an allowlisted command configured on the run record
  * - Persists status/logs/artifacts in PostgreSQL
@@ -916,3 +916,4 @@ async function shutdown() {
 
 process.on("SIGINT", () => { void shutdown(); });
 process.on("SIGTERM", () => { void shutdown(); });
+

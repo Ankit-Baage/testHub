@@ -11,7 +11,7 @@ export const metadata = { title: "Team Work — DevCrew" };
 
 async function TeamWorkContent() {
   const user = await requireUser();
-  const items = await listOrganizationWorkItems(user.id);
+  const items = await listOrganizationWorkItems({ id: user.id, role: user.role });
 
   return (
     <main className="space-y-6">

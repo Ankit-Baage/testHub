@@ -22,6 +22,7 @@
     "auth:setup": "node scripts/setup-local-auth.mjs",
     "hash-password": "node scripts/hash-password.mjs",
     "seed:local-tester": "node db/scripts/seed-local-tester.mjs",
+    "db:provision-admin": "node db/scripts/provision-super-admin.mjs",
     "worker": "node worker/run-worker.mjs",
     "dev:worker": "node --watch worker/run-worker.mjs",
     "push-local-run": "node scripts/push-local-run.mjs"

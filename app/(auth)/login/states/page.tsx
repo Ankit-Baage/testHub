@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import {
   AlertCircle,
   AlertTriangle,
@@ -12,7 +12,7 @@ import {
   Mail,
 } from "lucide-react";
 
-export const metadata = { title: "Sign In UI State Sheet — DevCrew" };
+export const metadata = { title: "Sign In UI State Sheet â€” DevCrew" };
 
 type InputStateCardProps = {
   label: string;
@@ -126,9 +126,9 @@ export default function LoginStatesPage() {
     <div className="w-full max-w-[1200px] space-y-8 py-4">
       <header className="flex flex-wrap items-center justify-between gap-4 rounded-[8px] border border-[#E2E8F0] bg-[#FFFFFF] p-6">
         <div>
-          <p className="text-xs font-bold uppercase tracking-wider text-[#4F46E5]">DevCrew Design System</p>
+          <p className="text-xs font-bold uppercase tracking-wider text-[#4F46E5]">Task Management Center Design System</p>
           <h1 className="mt-1 text-2xl font-bold tracking-tight text-[#0F172A]">
-            Sign In — UI State Sheet
+            Sign In â€” UI State Sheet
           </h1>
           <p className="mt-1 text-sm text-[#475569]">
             Side-by-side reference for every Email, Password, Button, and Error Banner state.
@@ -162,14 +162,14 @@ export default function LoginStatesPage() {
             emailClass="border-[#4F46E5] bg-[#FFFFFF] ring-2 ring-[#4F46E5]/20"
             passwordClass="border-[#4F46E5] bg-[#FFFFFF] ring-2 ring-[#4F46E5]/20"
             emailValue="alex@testhub.dev"
-            passwordValue="••••••••••••"
+            passwordValue="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
           />
           <InputStateCard
             label="Filled"
             emailClass="border-[#CBD5E1] bg-[#FFFFFF]"
             passwordClass="border-[#CBD5E1] bg-[#FFFFFF]"
             emailValue="alex@testhub.dev"
-            passwordValue="••••••••••••"
+            passwordValue="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
           />
           <InputStateCard
             label="Error"
@@ -184,7 +184,7 @@ export default function LoginStatesPage() {
             emailClass="border-[#16A34A] bg-[#FFFFFF]"
             passwordClass="border-[#16A34A] bg-[#FFFFFF]"
             emailValue="alex@testhub.dev"
-            passwordValue="••••••••••••"
+            passwordValue="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
             valid
           />
           <InputStateCard
@@ -192,7 +192,7 @@ export default function LoginStatesPage() {
             emailClass="border-[#CBD5E1] bg-[#F1F5F9] text-[#64748B] cursor-not-allowed"
             passwordClass="border-[#CBD5E1] bg-[#F1F5F9] text-[#64748B] cursor-not-allowed"
             emailValue="alex@testhub.dev"
-            passwordValue="••••••••••••"
+            passwordValue="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
             disabled
           />
           <InputStateCard
@@ -200,7 +200,7 @@ export default function LoginStatesPage() {
             emailClass="border-[#E2E8F0] bg-[#F8FAFC] text-[#334155]"
             passwordClass="border-[#E2E8F0] bg-[#F8FAFC] text-[#334155]"
             emailValue="alex@testhub.dev"
-            passwordValue="••••••••••••"
+            passwordValue="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
             readOnly
           />
           <InputStateCard
@@ -208,7 +208,7 @@ export default function LoginStatesPage() {
             emailClass="border-[#CBD5E1] bg-[#EEF2FF]"
             passwordClass="border-[#CBD5E1] bg-[#EEF2FF]"
             emailValue="alex@testhub.dev"
-            passwordValue="••••••••••••"
+            passwordValue="â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢"
           />
         </div>
       </section>
@@ -310,7 +310,7 @@ export default function LoginStatesPage() {
             <span className="block text-xs font-bold uppercase tracking-wider text-[#475569]">Loading</span>
             <button type="button" disabled tabIndex={-1} className="inline-flex min-h-[44px] w-full cursor-not-allowed items-center justify-center gap-2 rounded-[8px] bg-[#4F46E5] px-4 text-sm font-semibold text-white opacity-80">
               <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              <span>Signing in…</span>
+              <span>Signing inâ€¦</span>
             </button>
           </div>
 
@@ -356,3 +356,4 @@ export default function LoginStatesPage() {
     </div>
   );
 }
+

@@ -3,6 +3,7 @@ import "server-only";
 import { pool } from "../db";
 import type { AccessUser } from "../auth/permissions";
 import { isAdmin } from "../../config/auth";
+import { isTechLead } from "../../config/auth";
 import { loadVisibleProjectIds } from "./access";
 import type { ProjectSourceType } from "../projects/source";
 
@@ -82,12 +83,13 @@ export async function createProject(input: {
   code: string;
   description: string;
   createdBy: string;
+  techLeadId?: number | null;
   sourceType?: ProjectSourceType | null;
   sourceLocation?: string | null;
 }): Promise<ProjectRow> {
   const result = await pool.query(
-    `INSERT INTO projects (organization_id, name, code, description, created_by, source_type, source_location)
-     VALUES ($1, $2, $3, $4, $5, $6, $7)
+    `INSERT INTO projects (organization_id, name, code, description, created_by, tech_lead_id, source_type, source_location)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
      RETURNING id, name, code, description, status, is_active,
                source_type, source_location, created_at, updated_at`,
     [
@@ -96,6 +98,7 @@ export async function createProject(input: {
       input.code,
       input.description,
       input.createdBy,
+      input.techLeadId ?? null,
       input.sourceType ?? null,
       input.sourceLocation ?? null,
     ],
@@ -182,9 +185,13 @@ export async function createEnvironment(input: {
 
 export async function listModulesForUser(user: AccessUser, projectId: number) {
   const admin = isAdmin(user.role);
+  const techLead = isTechLead(user.role);
   const params: unknown[] = [projectId];
   let access = "";
-  if (!admin) {
+  if (techLead) {
+    params.push(user.id);
+    access = `AND EXISTS (SELECT 1 FROM projects p WHERE p.id = m.project_id AND p.tech_lead_id = $2)`;
+  } else if (!admin) {
     params.push(user.id);
     access = `
       AND (

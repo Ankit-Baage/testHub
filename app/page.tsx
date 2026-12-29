@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { io } from "next/cache";
 import { auth } from "../auth";
-import { authPaths, isAdmin } from "../config/auth";
+import { authPaths, isAdmin, isTechLead } from "../config/auth";
 
 async function HomeContent() {
   await io();
@@ -11,7 +11,11 @@ async function HomeContent() {
     redirect(authPaths.login);
     return null;
   }
-  redirect(isAdmin(session.user.role) ? authPaths.home : authPaths.testerHome);
+  redirect(isAdmin(session.user.role)
+    ? authPaths.home
+    : isTechLead(session.user.role)
+      ? authPaths.leadHome
+      : authPaths.testerHome);
   return null;
 }
 

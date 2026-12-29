@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { requireApiAdmin, requireApiUser } from "../../../lib/auth/api";
+import { requireApiTechLead, requireApiUser } from "../../../lib/auth/api";
+import { getProjectById } from "../../../lib/data/projects";
 import { listRunsForUser, createRun } from "../../../lib/data/runs";
 import { enqueueRun, getAllowedRunCommands } from "../../../lib/queue/runs";
 import { pool } from "../../../lib/db";
@@ -17,7 +18,7 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
-  const result = await requireApiAdmin();
+  const result = await requireApiTechLead();
   if (result.error) return result.error;
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 }); }
@@ -30,8 +31,8 @@ export async function POST(request: Request) {
     const name = parseText(input.name, "name", 120);
     const commandLabel = parseText(input.commandLabel, "commandLabel", 120);
     const environmentName = parseText(input.environmentName, "environmentName", 120, false);
-    const project = await pool.query("SELECT id FROM projects WHERE id=$1 AND is_active=TRUE", [projectId]);
-    if ((project.rowCount ?? 0) === 0) return NextResponse.json({ error: "Project not found." }, { status: 404 });
+    const project = await getProjectById(result.user, projectId);
+    if (!project) return NextResponse.json({ error: "Project not found." }, { status: 404 });
     if (moduleId !== null) {
       const mod = await pool.query("SELECT id FROM modules WHERE id=$1 AND project_id=$2 AND is_active=TRUE", [moduleId, projectId]);
       if ((mod.rowCount ?? 0) === 0) return NextResponse.json({ error: "Module not found in this project." }, { status: 404 });

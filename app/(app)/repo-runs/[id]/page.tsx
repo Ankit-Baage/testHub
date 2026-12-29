@@ -10,7 +10,7 @@ import { StatusAlert } from "../../../../components/ui/StatusAlert";
 import { StatusBadge } from "../../../../components/ui/StatusBadge";
 import { ActionForm } from "../../../../components/ui/ActionForm";
 import { requireUser } from "../../../../lib/auth/session";
-import { isAdmin } from "../../../../config/auth";
+import { isTechLead } from "../../../../config/auth";
 import { getRepoRunById, listRepoRunSteps } from "../../../../lib/data/repo-runs";
 import { listRunReportFiles } from "../../../../lib/data/run-reports";
 import { formatDurationMs } from "../../../../lib/repo-runs/plan";
@@ -53,7 +53,7 @@ async function RepoRunDetailContent({ params }: Props) {
   const reportUrl = (file: string, download = false) =>
     `/api/repo-runs/${run.id}/report?file=${encodeURIComponent(file)}${download ? "&download=1" : ""}`;
   const active = run.status === "QUEUED" || run.status === "RUNNING";
-  const canCancel = active && (isAdmin(user.role) || run.requestedBy === user.id);
+  const canCancel = active && (isTechLead(user.role) || run.requestedBy === user.id);
 
   const passed = steps.filter((s) => s.status === "PASSED").length;
   const failed = steps.filter((s) => s.status === "FAILED").length;

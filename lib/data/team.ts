@@ -2,13 +2,17 @@ import "server-only";
 
 import { pool } from "../db";
 import type { Role } from "../../config/auth";
+import { isAdmin } from "../../config/auth";
 
 export type TeamUser = {
   id: string;
   email: string;
   name: string;
   role: Role;
+  teamLeadId: string | null;
+  teamLeadName: string | null;
   isActive: boolean;
+  removedAt: Date | null;
   avatarPath: string | null;
   designation: string;
   yearOfJoining: number | null;
@@ -17,7 +21,7 @@ export type TeamUser = {
   updatedAt: Date;
 };
 
-const TEAM_USER_COLUMNS = `id, email, name, role, is_active, avatar_path, designation, year_of_joining, created_at, last_login_at, updated_at`;
+const TEAM_USER_COLUMNS = `id, email, name, role, team_lead_id, is_active, removed_at, avatar_path, designation, year_of_joining, created_at, last_login_at, updated_at`;
 
 function mapUser(row: Record<string, unknown>): TeamUser {
   return {
@@ -25,7 +29,10 @@ function mapUser(row: Record<string, unknown>): TeamUser {
     email: String(row.email),
     name: String(row.name),
     role: row.role as Role,
+    teamLeadId: row.team_lead_id ? String(row.team_lead_id) : null,
+    teamLeadName: row.team_lead_name ? String(row.team_lead_name) : null,
     isActive: Boolean(row.is_active),
+    removedAt: (row.removed_at as Date | null) ?? null,
     avatarPath: row.avatar_path ? String(row.avatar_path) : null,
     designation: String(row.designation ?? ""),
     yearOfJoining:
@@ -42,17 +49,60 @@ export async function listTesters(): Promise<TeamUser[]> {
   const result = await pool.query(
     `SELECT ${TEAM_USER_COLUMNS}
        FROM users
-      WHERE role = 'tester'
+      WHERE role = 'tester' AND removed_at IS NULL
       ORDER BY is_active DESC, name ASC, id ASC`,
   );
   return result.rows.map(mapUser);
 }
 
+export async function listTechLeads(): Promise<TeamUser[]> {
+  const result = await pool.query(
+    `SELECT ${TEAM_USER_COLUMNS} FROM users
+      WHERE role = 'tech_lead' AND removed_at IS NULL
+      ORDER BY is_active DESC, name ASC, id ASC`,
+  );
+  return result.rows.map(mapUser);
+}
+
+export async function listTeamMembersForLead(leadId: string): Promise<TeamUser[]> {
+  const result = await pool.query(
+    `SELECT ${TEAM_USER_COLUMNS} FROM users
+      WHERE team_lead_id = $1 AND role IN ('frontend_engineer', 'backend_engineer', 'tester', 'designer')
+        AND removed_at IS NULL
+      ORDER BY is_active DESC, name ASC, id ASC`,
+    [leadId],
+  );
+  return result.rows.map(mapUser);
+}
+
+export async function listAssignableTeamMembers(user: { id: string; role: string }): Promise<TeamUser[]> {
+  const result = isAdmin(user.role)
+    ? await pool.query(
+        `SELECT ${TEAM_USER_COLUMNS} FROM users
+          WHERE role IN ('frontend_engineer', 'backend_engineer', 'tester', 'designer')
+            AND is_active = TRUE AND removed_at IS NULL
+          ORDER BY name ASC, id ASC`,
+      )
+    : await pool.query(
+        `SELECT ${TEAM_USER_COLUMNS} FROM users
+          WHERE role IN ('frontend_engineer', 'backend_engineer', 'tester', 'designer')
+            AND is_active = TRUE AND team_lead_id = $1 AND removed_at IS NULL
+          ORDER BY name ASC, id ASC`,
+        [user.id],
+      );
+  return result.rows.map(mapUser);
+}
+
 export async function listAllUsers(): Promise<TeamUser[]> {
   const result = await pool.query(
-    `SELECT ${TEAM_USER_COLUMNS}
-       FROM users
-      ORDER BY role ASC, is_active DESC, name ASC`,
+    `SELECT u.id, u.email, u.name, u.role, u.team_lead_id, u.is_active,
+            u.removed_at, u.avatar_path, u.designation, u.year_of_joining, u.created_at,
+            u.last_login_at, u.updated_at, lead.name AS team_lead_name
+       FROM users u
+       LEFT JOIN users lead ON lead.id = u.team_lead_id
+      WHERE u.removed_at IS NULL
+      ORDER BY CASE WHEN u.role = 'admin' THEN 0 WHEN u.role = 'tech_lead' THEN 1 ELSE 2 END,
+               u.is_active DESC, u.name ASC`,
   );
   return result.rows.map(mapUser);
 }
@@ -61,24 +111,54 @@ export async function getUserById(userId: number): Promise<TeamUser | null> {
   const result = await pool.query(
     `SELECT ${TEAM_USER_COLUMNS}
        FROM users
-      WHERE id = $1`,
+      WHERE id = $1 AND removed_at IS NULL`,
     [userId],
   );
   const row = result.rows[0];
   return row ? mapUser(row) : null;
 }
 
-export async function createTester(input: {
+export async function createTeamMember(input: {
   email: string;
   name: string;
+  role: Exclude<Role, "admin">;
+  teamLeadId: number | null;
 }): Promise<TeamUser> {
-  const result = await pool.query(
-    `INSERT INTO users (email, name, role, is_active)
-     VALUES ($1, $2, 'tester', TRUE)
-     RETURNING ${TEAM_USER_COLUMNS}`,
-    [input.email, input.name],
-  );
-  return mapUser(result.rows[0]);
+  if (input.role === "tech_lead" && input.teamLeadId !== null) {
+    throw new Error("A Tech Lead cannot be assigned to another Tech Lead.");
+  }
+  if (input.role !== "tech_lead") {
+    if (input.teamLeadId === null) throw new Error("Team members must be assigned to a Tech Lead.");
+    const lead = await pool.query(
+      `SELECT 1 FROM users WHERE id = $1 AND role = 'tech_lead' AND is_active = TRUE`,
+      [input.teamLeadId],
+    );
+    if (!lead.rowCount) throw new Error("Select an active Tech Lead.");
+  }
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
+      `INSERT INTO users (email, name, role, team_lead_id, is_active)
+       VALUES ($1, $2, $3, $4, TRUE)
+       RETURNING ${TEAM_USER_COLUMNS}`,
+      [input.email, input.name, input.role, input.teamLeadId],
+    );
+    await client.query(
+      `INSERT INTO organization_members (organization_id, user_id, member_role, is_active)
+       SELECT id, $1, 'member', TRUE FROM organizations WHERE is_active = TRUE
+       ON CONFLICT (organization_id, user_id) DO UPDATE
+         SET member_role = 'member', is_active = TRUE, updated_at = now()`,
+      [result.rows[0].id],
+    );
+    await client.query("COMMIT");
+    return mapUser(result.rows[0]);
+  } catch (error) {
+    await client.query("ROLLBACK");
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function setUserActive(input: {
@@ -89,10 +169,71 @@ export async function setUserActive(input: {
     `UPDATE users
         SET is_active = $2,
             updated_at = now()
-      WHERE id = $1 AND role = 'tester'
+      WHERE id = $1 AND role <> 'admin' AND removed_at IS NULL
       RETURNING ${TEAM_USER_COLUMNS}`,
     [input.userId, input.isActive],
   );
+  const row = result.rows[0];
+  return row ? mapUser(row) : null;
+}
+
+export async function assignUserToTechLead(input: {
+  userId: number;
+  techLeadId: number | null;
+}): Promise<TeamUser | null> {
+  if (input.techLeadId !== null) {
+    const lead = await pool.query(
+      `SELECT 1 FROM users WHERE id = $1 AND role = 'tech_lead' AND is_active = TRUE`,
+      [input.techLeadId],
+    );
+    if (!lead.rowCount) return null;
+  }
+  const result = await pool.query(
+    `UPDATE users
+        SET team_lead_id = $2, updated_at = now()
+      WHERE id = $1 AND role IN ('frontend_engineer', 'backend_engineer', 'tester', 'designer')
+        AND removed_at IS NULL
+      RETURNING ${TEAM_USER_COLUMNS}`,
+    [input.userId, input.techLeadId],
+  );
+  const row = result.rows[0];
+  return row ? mapUser(row) : null;
+}
+
+export async function removeTeamMember(userId: number): Promise<TeamUser | null> {
+  const member = await pool.query(
+    `SELECT role FROM users WHERE id = $1 AND role <> 'admin' AND removed_at IS NULL`,
+    [userId],
+  );
+  if (!member.rowCount) return null;
+  if (member.rows[0].role === "tech_lead") {
+    const assigned = await pool.query(
+      `SELECT 1 FROM users WHERE team_lead_id = $1 AND removed_at IS NULL LIMIT 1`,
+      [userId],
+    );
+    if (assigned.rowCount) {
+      throw new Error("Reassign this Tech Lead's team members before removing the Tech Lead.");
+    }
+  }
+
+  const result = await pool.query(
+    `UPDATE users
+        SET is_active = FALSE, removed_at = now(), team_lead_id = NULL, updated_at = now()
+      WHERE id = $1 AND role <> 'admin' AND removed_at IS NULL
+      RETURNING ${TEAM_USER_COLUMNS}`,
+    [userId],
+  );
+  if (result.rowCount) {
+    await Promise.all([
+      pool.query(
+        `UPDATE organization_members SET is_active = FALSE, updated_at = now() WHERE user_id = $1`,
+        [userId],
+      ),
+      pool.query(`UPDATE project_assignments SET is_active = FALSE WHERE assignee_id = $1`, [userId]),
+      pool.query(`UPDATE test_assignments SET is_active = FALSE WHERE assignee_id = $1`, [userId]),
+      pool.query(`UPDATE projects SET tech_lead_id = NULL, updated_at = now() WHERE tech_lead_id = $1`, [userId]),
+    ]);
+  }
   const row = result.rows[0];
   return row ? mapUser(row) : null;
 }

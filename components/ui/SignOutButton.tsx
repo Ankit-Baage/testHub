@@ -10,7 +10,7 @@ export function SignOutButton() {
     <button
       type="submit"
       disabled={pending}
-      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-muted transition hover:bg-danger-soft hover:text-danger disabled:opacity-60"
+      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-medium text-white/70 transition hover:bg-rose-400/15 hover:text-rose-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white/40 disabled:opacity-60"
     >
       {pending ? (
         <Spinner size="xs" label="Signing out" />

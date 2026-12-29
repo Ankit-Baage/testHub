@@ -6,6 +6,7 @@ export const authPaths = {
   resetPassword: "/reset-password",
   profile: "/profile",
   home: "/dashboard",
+  leadHome: "/work",
   testerHome: "/my-dashboard",
 } as const;
 
@@ -26,10 +27,16 @@ export const authSession = {
 
 export const roles = {
   admin: "admin",
+  techLead: "tech_lead",
+  frontendEngineer: "frontend_engineer",
+  backendEngineer: "backend_engineer",
   tester: "tester",
+  designer: "designer",
 } as const;
 
 export type Role = (typeof roles)[keyof typeof roles];
+export const isRole = (role: string): role is Role =>
+  Object.values(roles).some((knownRole) => knownRole === role);
 
 // Pages and routes that work without logging in
 export const publicPaths = [
@@ -44,3 +51,5 @@ export const isPublicPath = (pathname: string) =>
   publicPaths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 
 export const isAdmin = (role?: string) => role === roles.admin;
+export const isTechLead = (role?: string) => role === roles.techLead;
+export const canManageTeamWork = (role?: string) => isAdmin(role) || isTechLead(role);

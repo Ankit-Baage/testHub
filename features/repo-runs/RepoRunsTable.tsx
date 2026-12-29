@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import {
@@ -58,7 +58,7 @@ const columns: UiColumnDef<RepoRunRow>[] = [
   }),
   helper.accessor("requestedByName", {
     header: "Requested by",
-    cell: (info) => <span className="text-muted">{info.getValue() ?? "—"}</span>,
+    cell: (info) => <span className="text-muted">{info.getValue() ?? "â€”"}</span>,
   }),
   helper.accessor("duration", {
     header: "Duration",
@@ -78,9 +78,10 @@ export function RepoRunsTable({ runs }: { runs: RepoRunRow[] }) {
       getRowId={(row) => String(row.id)}
       searchPlaceholder="Search runs by source, branch, status, or requester..."
       emptyTitle="No repository runs yet"
-      emptyDescription="Start a run above to execute the DevCrew gate or a project's own tests."
+      emptyDescription="Start a run above to execute the Task Management Center gate or a project's own tests."
       caption="Repository test runs"
       enableSearch={runs.length > 0}
     />
   );
 }
+

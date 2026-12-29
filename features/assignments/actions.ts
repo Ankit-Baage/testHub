@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "../../lib/auth/session";
+import { requireTechLead } from "../../lib/auth/session";
+import { isTechLead } from "../../config/auth";
 import { pool } from "../../lib/db";
 import { recordActivity } from "../../lib/data/activity";
 import {
@@ -31,18 +32,24 @@ function message(error: unknown): string {
   return "The request could not be completed.";
 }
 
-async function assertTester(userId: number) {
+async function assertTeamMember(userId: number, actor: { id: string; role: string }) {
+  const leadRestriction = isTechLead(actor.role) ? "AND team_lead_id = $2" : "";
+  const params = isTechLead(actor.role) ? [userId, actor.id] : [userId];
   const result = await pool.query(
-    "SELECT id FROM users WHERE id = $1 AND role = 'tester' AND is_active = TRUE",
-    [userId],
+    `SELECT id FROM users
+      WHERE id = $1 AND role IN ('frontend_engineer', 'backend_engineer', 'tester', 'designer')
+        AND is_active = TRUE ${leadRestriction}`,
+    params,
   );
-  if (result.rowCount === 0) throw new ValidationError("Select an active tester.");
+  if (result.rowCount === 0) throw new ValidationError("Select an active member of your team.");
 }
 
-async function assertProject(projectId: number) {
+async function assertProject(projectId: number, actor: { id: string; role: string }) {
+  const leadRestriction = isTechLead(actor.role) ? "AND tech_lead_id = $2" : "";
+  const params = isTechLead(actor.role) ? [projectId, actor.id] : [projectId];
   const result = await pool.query(
-    "SELECT id FROM projects WHERE id = $1 AND is_active = TRUE",
-    [projectId],
+    `SELECT id FROM projects WHERE id = $1 AND is_active = TRUE ${leadRestriction}`,
+    params,
   );
   if (result.rowCount === 0) throw new ValidationError("Project not found.");
 }
@@ -69,15 +76,15 @@ export async function assignProjectAction(
   formData: FormData,
 ): Promise<ActionState> {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireTechLead();
     const projectId = parsePositiveId(formData.get("projectId"), "projectId");
     const assigneeId = parsePositiveId(formData.get("assigneeId"), "assigneeId");
     const status = parseEnum(formData.get("status"), assignmentStatuses, "status");
     const dueDate = parseDueDate(formData.get("dueDate"));
     const note = readText(formData, "note", { max: 2000 });
 
-    await assertProject(projectId);
-    await assertTester(assigneeId);
+    await assertProject(projectId, admin);
+    await assertTeamMember(assigneeId, admin);
 
     const id = await upsertProjectAssignment({
       projectId,
@@ -108,7 +115,7 @@ export async function assignModuleAction(
   formData: FormData,
 ): Promise<ActionState> {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireTechLead();
     const projectId = parsePositiveId(formData.get("projectId"), "projectId");
     const moduleId = parsePositiveId(formData.get("moduleId"), "moduleId");
     const assigneeId = parsePositiveId(formData.get("assigneeId"), "assigneeId");
@@ -116,9 +123,9 @@ export async function assignModuleAction(
     const dueDate = parseDueDate(formData.get("dueDate"));
     const note = readText(formData, "note", { max: 2000 });
 
-    await assertProject(projectId);
+    await assertProject(projectId, admin);
     await assertModule(projectId, moduleId);
-    await assertTester(assigneeId);
+    await assertTeamMember(assigneeId, admin);
 
     const id = await upsertModuleAssignment({
       projectId,
@@ -150,12 +157,13 @@ export async function updateProjectAssignmentStatusAction(
   formData: FormData,
 ): Promise<ActionState> {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireTechLead();
     const assignmentId = parsePositiveId(formData.get("assignmentId"), "assignmentId");
     const status = parseEnum(formData.get("status"), assignmentStatuses, "status");
 
     const existing = await getProjectAssignmentById(assignmentId);
     if (!existing) return actionFailure("Assignment not found.");
+    await assertProject(existing.projectId, admin);
     if (existing.status === status) return actionFailure("Select a different status.");
     const updated = await updateProjectAssignmentStatus({ assignmentId, status });
     if (!updated) return actionFailure("Assignment not found.");
@@ -180,12 +188,13 @@ export async function updateModuleAssignmentStatusAction(
   formData: FormData,
 ): Promise<ActionState> {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireTechLead();
     const assignmentId = parsePositiveId(formData.get("assignmentId"), "assignmentId");
     const status = parseEnum(formData.get("status"), assignmentStatuses, "status");
 
     const existing = await getModuleAssignmentById(assignmentId);
     if (!existing) return actionFailure("Assignment not found.");
+    await assertProject(existing.projectId, admin);
     if (existing.status === status) return actionFailure("Select a different status.");
     const updated = await updateModuleAssignmentStatus({ assignmentId, status });
     if (!updated) return actionFailure("Assignment not found.");
@@ -215,10 +224,11 @@ export async function removeProjectAssignmentAction(
   formData: FormData,
 ): Promise<ActionState> {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireTechLead();
     const assignmentId = parsePositiveId(formData.get("assignmentId"), "assignmentId");
     const existing = await getProjectAssignmentById(assignmentId);
     if (!existing) return actionFailure("Assignment not found.");
+    await assertProject(existing.projectId, admin);
     const removed = await deactivateProjectAssignment(assignmentId);
     if (!removed) return actionFailure("Assignment not found.");
 
@@ -242,10 +252,11 @@ export async function removeModuleAssignmentAction(
   formData: FormData,
 ): Promise<ActionState> {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireTechLead();
     const assignmentId = parsePositiveId(formData.get("assignmentId"), "assignmentId");
     const existing = await getModuleAssignmentById(assignmentId);
     if (!existing) return actionFailure("Assignment not found.");
+    await assertProject(existing.projectId, admin);
     const removed = await deactivateModuleAssignment(assignmentId);
     if (!removed) return actionFailure("Assignment not found.");
 

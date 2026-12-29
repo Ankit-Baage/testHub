@@ -55,6 +55,7 @@ export type OrganizationWorkItemRow = {
   moduleCode: string;
   assigneeId: string;
   assigneeName: string;
+  techLeadName: string | null;
   assignedByName: string;
   status: AssignmentStatus;
   dueDate: string | null;
@@ -73,10 +74,11 @@ export type OrganizationWorkItemRow = {
   latestTestsSkipped: number | null;
 };
 
-export async function listOrganizationWorkItems(userId: string): Promise<OrganizationWorkItemRow[]> {
+export async function listOrganizationWorkItems(user: { id: string; role: string }): Promise<OrganizationWorkItemRow[]> {
   const result = await pool.query(
     `SELECT ta.id, ta.project_id, p.name AS project_name, ta.module_id, m.name AS module_name, m.code AS module_code,
-            ta.assignee_id, u.name AS assignee_name, ab.name AS assigned_by_name, ta.status, ta.due_date, ta.updated_at,
+            ta.assignee_id, u.name AS assignee_name, lead.name AS tech_lead_name,
+            ab.name AS assigned_by_name, ta.status, ta.due_date, ta.updated_at,
             tr.id AS latest_run_id, tr.status AS latest_run_status, tr.branch AS latest_branch,
             tr.commit_sha AS latest_commit_sha, tr.pull_request_url AS latest_pull_request_url,
             tr.report_url AS latest_report_url, tr.minimum_gate_status AS latest_gate_status,
@@ -88,20 +90,24 @@ export async function listOrganizationWorkItems(userId: string): Promise<Organiz
        JOIN modules m ON m.id = ta.module_id
        JOIN users u ON u.id = ta.assignee_id
        JOIN users ab ON ab.id = ta.assigned_by
+       LEFT JOIN users lead ON lead.id = p.tech_lead_id
        JOIN organization_members om ON om.organization_id = p.organization_id AND om.user_id = $1 AND om.is_active = TRUE
        LEFT JOIN LATERAL (
          SELECT r.* FROM test_runs r WHERE r.assignment_id = ta.id ORDER BY r.created_at DESC, r.id DESC LIMIT 1
        ) tr ON TRUE
       WHERE ta.is_active = TRUE
+        AND ($2 <> 'tech_lead' OR p.tech_lead_id = $1)
       ORDER BY CASE ta.status WHEN 'CHANGES_REQUESTED' THEN 1 WHEN 'IN_PROGRESS' THEN 2 WHEN 'NOT_STARTED' THEN 3
                WHEN 'SUBMITTED' THEN 4 WHEN 'UNDER_REVIEW' THEN 5 WHEN 'APPROVED' THEN 6 ELSE 7 END,
                ta.due_date ASC NULLS LAST, ta.updated_at DESC`,
-    [userId],
+    [user.id, user.role],
   );
   return result.rows.map((r) => ({
     id: Number(r.id), projectId: Number(r.project_id), projectName: String(r.project_name),
     moduleId: Number(r.module_id), moduleName: String(r.module_name), moduleCode: String(r.module_code),
-    assigneeId: String(r.assignee_id), assigneeName: String(r.assignee_name), assignedByName: String(r.assigned_by_name),
+    assigneeId: String(r.assignee_id), assigneeName: String(r.assignee_name),
+    techLeadName: r.tech_lead_name ? String(r.tech_lead_name) : null,
+    assignedByName: String(r.assigned_by_name),
     status: r.status as AssignmentStatus, dueDate: r.due_date ? String(r.due_date).slice(0, 10) : null,
     updatedAt: r.updated_at as Date, latestRunId: r.latest_run_id === null ? null : Number(r.latest_run_id),
     latestRunStatus: r.latest_run_status === null ? null : String(r.latest_run_status),

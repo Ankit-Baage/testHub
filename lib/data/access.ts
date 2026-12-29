@@ -1,6 +1,7 @@
 import "server-only";
 
 import { pool } from "../db";
+import { isTechLead } from "../../config/auth";
 import type { AccessUser, ModuleGrant, ProjectGrant } from "../auth/permissions";
 import {
   canAccessModule as evaluateModuleAccess,
@@ -42,6 +43,13 @@ export async function loadGrants(userId: string): Promise<{
 
 export async function loadVisibleProjectIds(user: AccessUser): Promise<number[] | null> {
   if (user.role === "admin") return null;
+  if (isTechLead(user.role)) {
+    const result = await pool.query(
+      `SELECT id FROM projects WHERE is_active = TRUE AND tech_lead_id = $1 ORDER BY id`,
+      [user.id],
+    );
+    return result.rows.map((row) => Number(row.id));
+  }
   const grants = await loadGrants(user.id);
   return evaluateVisibleProjectIds(user, grants.projectGrants, grants.moduleGrants);
 }
@@ -52,6 +60,13 @@ export async function canAccessProject(
   projectId: number,
 ): Promise<boolean> {
   if (user.role === "admin") return true;
+  if (isTechLead(user.role)) {
+    const leadProject = await pool.query(
+      `SELECT 1 FROM projects WHERE id = $1 AND is_active = TRUE AND tech_lead_id = $2 LIMIT 1`,
+      [projectId, user.id],
+    );
+    return (leadProject.rowCount ?? 0) > 0;
+  }
   const result = await pool.query(
     `SELECT 1
        FROM project_assignments
@@ -67,6 +82,7 @@ export async function canAccessModule(
   input: { moduleId: number; projectId: number },
 ): Promise<boolean> {
   if (user.role === "admin") return true;
+  if (isTechLead(user.role)) return canAccessProject(user, input.projectId);
   const grants = await loadGrants(user.id);
   return evaluateModuleAccess(
     user,

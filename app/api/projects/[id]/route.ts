@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireApiAdmin, requireApiUser } from "../../../../lib/auth/api";
+import { requireApiTechLead, requireApiUser } from "../../../../lib/auth/api";
 import { getProjectById, updateProject } from "../../../../lib/data/projects";
 import { recordActivity } from "../../../../lib/data/activity";
 import { pool } from "../../../../lib/db";
@@ -26,11 +26,13 @@ export async function GET(_request: Request, ctx: Ctx) {
 }
 
 export async function PATCH(request: Request, ctx: Ctx) {
-  const result = await requireApiAdmin();
+  const result = await requireApiTechLead();
   if (result.error) return result.error;
   const { id } = await ctx.params;
   const projectId = parseIdParam(id);
   if (!projectId) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  const ownedProject = await getProjectById(result.user, projectId);
+  if (!ownedProject) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
   let body: unknown;
   try {

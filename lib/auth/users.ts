@@ -1,5 +1,5 @@
 import { pool } from "../db";
-import { roles, type Role } from "../../config/auth";
+import { isRole, type Role } from "../../config/auth";
 
 export type AuthUser = {
   id: string;
@@ -45,7 +45,7 @@ export async function findActiveUserByEmail(
   );
   const row = result.rows[0];
   if (!row) return null;
-  if (row.role !== roles.admin && row.role !== roles.tester) return null;
+  if (!isRole(String(row.role))) return null;
 
   return {
     id: String(row.id),
@@ -71,7 +71,7 @@ export async function getUserProfileById(userId: string): Promise<UserProfile | 
   );
   const row = result.rows[0];
   if (!row) return null;
-  if (row.role !== roles.admin && row.role !== roles.tester) return null;
+  if (!isRole(String(row.role))) return null;
 
   return {
     id: String(row.id),

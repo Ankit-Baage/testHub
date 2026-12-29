@@ -1,7 +1,7 @@
 /* DevCrew progressive offline cache (static assets only; never caches authenticated data). */
 const STATIC_CACHE = "devcrew-static-v1";
 const OFFLINE_URL = "/offline.html";
-const PRECACHE = [OFFLINE_URL, "/icon.svg", "/manifest.webmanifest"];
+const PRECACHE = [OFFLINE_URL, "/logo__login.png", "/manifest.webmanifest"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(

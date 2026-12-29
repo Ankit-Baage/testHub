@@ -7,6 +7,7 @@ import { StatusBadge } from "../../../components/ui/StatusBadge";
 import { requireUser } from "../../../lib/auth/session";
 import { getUserProfileById } from "../../../lib/auth/users";
 import { avatarUrlForUser } from "../../../lib/data/avatar-paths";
+import { roleLabel } from "../../../lib/auth/role-labels";
 import { ProfileForm } from "../../../features/profile/ProfileForm";
 import { ChangePasswordForm } from "../../../features/profile/ChangePasswordForm";
 
@@ -46,7 +47,7 @@ async function ProfileContent() {
           <div className="h-20 bg-gradient-to-br from-brand via-indigo-600 to-accent" />
           <div className="px-6 pb-6">
             <div className="-mt-10 mb-4 flex items-end justify-between gap-3">
-              <Avatar src={avatarUrl} name={profile.name} size="xl" className="ring-4 ring-surface" />
+              <Avatar src={avatarUrl} name={profile.name} designation={profile.designation || roleLabel(sessionUser.role)} size="xl" className="ring-4 ring-surface" />
               <StatusBadge value={profile.isActive ? "ACTIVE" : "INACTIVE"} />
             </div>
 

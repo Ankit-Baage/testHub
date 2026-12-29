@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+﻿import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({ query: vi.fn() }));
 
@@ -10,7 +10,7 @@ import { buildAiProjectContext, contextDigest } from "../../lib/ai/context";
 describe("AI verified-facts context", () => {
   beforeEach(() => vi.clearAllMocks());
 
-  it("builds a snapshot only from real TestHub records", async () => {
+  it("builds a snapshot only from real Task Management Center records", async () => {
     mocks.query
       .mockResolvedValueOnce({
         rows: [{ id: 1, name: "Store", code: "STORE", description: "Real project" }],
@@ -56,3 +56,4 @@ describe("AI verified-facts context", () => {
     await expect(buildAiProjectContext(99)).rejects.toThrow(/Project not found/);
   });
 });
+

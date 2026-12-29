@@ -1,6 +1,6 @@
-# Test Hub — Implementation Plan
+﻿# Test Hub â€” Implementation Plan
 
-**Status:** Phase 8C (local folder test runs + per-run report folders) implemented and verified on 2026-12-24. All approved Phase 0–7 slices plus the minimum website gate, repo-run MVP, and local/report-folder extension are complete; awaiting direction.
+**Status:** Phase 8C (local folder test runs + per-run report folders) implemented and verified on 2026-12-24. All approved Phase 0â€“7 slices plus the minimum website gate, repo-run MVP, and local/report-folder extension are complete; awaiting direction.
 **Last updated:** 2026-12-20
 
 This plan is intentionally minimal for a QA team of five or six. It favours additive, reversible changes and a single deployable application until there is a concrete reason to split it.
@@ -9,40 +9,40 @@ This plan is intentionally minimal for a QA team of five or six. It favours addi
 
 ## 1. Guiding principles
 
-1. **Preserve what works** — keep the existing `pg` pool, Auth.js integration, guards, config path helpers, and health check unless a decision requires replacing them.
-2. **Fix before building** — the repository currently fails `npm run build` and `tsc --noEmit`; Phase 1 starts by removing those blockers.
-3. **No fake functionality** — no invented automated results, no mock statistics presented as real data, no placeholder "complete" screens.
-4. **Authorization in the backend** — every project/module/report/task read and write is checked server-side against the authenticated user's role and assignments. Frontend route hiding is only a UX affordance.
-5. **Additive data changes only** — no destructive migrations without explicit approval. Legacy `mobigarage_test` data is not touched.
-6. **No credentials in source or frontend** — passwords, secrets, and worker credentials come from protected server-side environment configuration only.
-7. **Verify each phase** — `npm run build`, `tsc --noEmit`, `npm run lint`, and focused tests must pass before moving on.
+1. **Preserve what works** â€” keep the existing `pg` pool, Auth.js integration, guards, config path helpers, and health check unless a decision requires replacing them.
+2. **Fix before building** â€” the repository currently fails `npm run build` and `tsc --noEmit`; Phase 1 starts by removing those blockers.
+3. **No fake functionality** â€” no invented automated results, no mock statistics presented as real data, no placeholder "complete" screens.
+4. **Authorization in the backend** â€” every project/module/report/task read and write is checked server-side against the authenticated user's role and assignments. Frontend route hiding is only a UX affordance.
+5. **Additive data changes only** â€” no destructive migrations without explicit approval. Legacy `mobigarage_test` data is not touched.
+6. **No credentials in source or frontend** â€” passwords, secrets, and worker credentials come from protected server-side environment configuration only.
+7. **Verify each phase** â€” `npm run build`, `tsc --noEmit`, `npm run lint`, and focused tests must pass before moving on.
 
 ---
 
-## 2. Target architecture (approved: Option A — Next.js first)
+## 2. Target architecture (approved: Option A â€” Next.js first)
 
-### Option A — Next.js full-stack monolith first (APPROVED)
+### Option A â€” Next.js full-stack monolith first (APPROVED)
 
 ```
 Browser
-  └─ Next.js 16 App Router (UI + Server Components + Route Handlers + Server Actions)
-       ├─ Auth.js v5 (JWT sessions, role claim)
-       ├─ Service/permission layer (server-only)
-       ├─ pg/Prisma → local PostgreSQL
-       └─ (Phase 5) job publisher → Redis/BullMQ → separate worker process
-                                      └─ Docker-isolated Playwright → artifacts on local disk
+  â””â”€ Next.js 16 App Router (UI + Server Components + Route Handlers + Server Actions)
+       â”œâ”€ Auth.js v5 (JWT sessions, role claim)
+       â”œâ”€ Service/permission layer (server-only)
+       â”œâ”€ pg/Prisma â†’ local PostgreSQL
+       â””â”€ (Phase 5) job publisher â†’ Redis/BullMQ â†’ separate worker process
+                                      â””â”€ Docker-isolated Playwright â†’ artifacts on local disk
 ```
 
-- One codebase and one dev command for Phases 1–4; cheapest and simplest for the team size.
+- One codebase and one dev command for Phases 1â€“4; cheapest and simplest for the team size.
 - A separate worker app is still introduced in Phase 5; it does not require converting the UI to NestJS.
 - Swagger can be replaced by a documented, typed REST contract and local API tests until a separate backend exists.
 
-### Option B — NestJS API + Next.js frontend from Phase 1
+### Option B â€” NestJS API + Next.js frontend from Phase 1
 
 ```
-Next.js UI → REST → NestJS (modules, guards, Swagger, DTO validation)
-                     ├─ Prisma → PostgreSQL
-                     └─ BullMQ → Redis → worker → Docker/Playwright
+Next.js UI â†’ REST â†’ NestJS (modules, guards, Swagger, DTO validation)
+                     â”œâ”€ Prisma â†’ PostgreSQL
+                     â””â”€ BullMQ â†’ Redis â†’ worker â†’ Docker/Playwright
 ```
 
 - Matches the vision stack exactly and gives a natural place for RBAC, Swagger, and workers.
@@ -52,17 +52,17 @@ Next.js UI → REST → NestJS (modules, guards, Swagger, DTO validation)
 
 ---
 
-## 3. Phase 1 — Foundation and unblock
+## 3. Phase 1 â€” Foundation and unblock
 
 **Goal:** A clean, buildable, reproducible local baseline; no new features yet besides health/config.
 
 ### Entry criteria
-- Decisions 1–4 approved.
+- Decisions 1â€“4 approved.
 
 ### Tasks
 1. Resolve the three build blockers:
    - Keep exactly one `/login` route (remove or consolidate the duplicate `app/login/page.tsx` vs `app/(auth)/login/page.tsx`).
-   - Implement a real `proxy.ts` export (Next.js 16 renamed `middleware` → `proxy`; see `node_modules/next/dist/docs/app/api-reference/file-conventions/proxy.md`) or delete it if unused.
+   - Implement a real `proxy.ts` export (Next.js 16 renamed `middleware` â†’ `proxy`; see `node_modules/next/dist/docs/app/api-reference/file-conventions/proxy.md`) or delete it if unused.
    - Remove or implement the broken `@/features/auth/login-page` import.
 2. Remove or fill empty placeholder modules that cause TS errors: `app/(app)/dashboard/page.tsx`, `features/auth/actions.ts`, `features/auth/LoginForm.tsx`, `lib/api.ts`.
 3. Delete or rewrite stale MobiGarage references (`internalApiPaths`, "MobiGarage Admin", `moviegarage.com` placeholder).
@@ -78,7 +78,7 @@ Next.js UI → REST → NestJS (modules, guards, Swagger, DTO validation)
 - `GET /api/db-check` (and NestJS health if applicable) returns OK against `testhub`.
 - `README.md` explains local setup without exposing secrets.
 
-### Phase 1 result (2026-12-17) — COMPLETE
+### Phase 1 result (2026-12-17) â€” COMPLETE
 
 Changes made:
 - Removed the duplicate `/login` page; the working form now lives in `features/auth/LoginForm.tsx` with its server action in `features/auth/actions.ts`, and `app/(auth)/login/page.tsx` is the single route.
@@ -90,17 +90,17 @@ Changes made:
 - Kept all auth-dependent pages inside Suspense boundaries for `cacheComponents: true`.
 
 Verification performed:
-- `npm run build` — passed (routes `/`, `/dashboard`, `/login`, `/api/auth/[...nextauth]`, `/api/db-check`; Proxy active).
-- `npm run typecheck` — passed.
-- `npm run lint` — passed.
-- `npm run db:setup` — passed; `testhub` ready with the preserved user identity.
+- `npm run build` â€” passed (routes `/`, `/dashboard`, `/login`, `/api/auth/[...nextauth]`, `/api/db-check`; Proxy active).
+- `npm run typecheck` â€” passed.
+- `npm run lint` â€” passed.
+- `npm run db:setup` â€” passed; `testhub` ready with the preserved user identity.
 - Runtime on port 3001: `/api/db-check` returned `{ok:true, db:"testhub", ...}`; `/login` returned 200; `/api/auth/session` returned 200 with `null` for an anonymous caller; `/dashboard` served the Suspense shell and streamed the auth guard. Port 3000 was already in use and was not touched.
 
 Deliberately deferred: NestJS/Prisma/Swagger (Option A), Redis/BullMQ/worker (Phase 5), structured logging and API response envelope (Phase 2), automated test runner (Phase 2).
 
 ---
 
-## 4. Phase 2 — Authentication and roles
+## 4. Phase 2 â€” Authentication and roles
 
 **Goal:** Simple, safe login that can evolve to per-user passwords later.
 
@@ -109,10 +109,10 @@ Deliberately deferred: NestJS/Prisma/Swagger (Option A), Redis/BullMQ/worker (Ph
    - Server-side env value only (e.g. `TESTHUB_SHARED_PASSWORD`); never in source or client bundles.
    - Store a salted hash (Argon2id preferred, bcrypt acceptable); verify with a constant-time comparison.
    - Optional admin-specific password via a separate env variable.
-2. Unique login identifiers (`username` and/or `email`) with a unique DB constraint; rename `member` → `tester` per Question 4.
+2. Unique login identifiers (`username` and/or `email`) with a unique DB constraint; rename `member` â†’ `tester` per Question 4.
 3. Credentials provider accepts identifier + password; keep Auth.js JWT sessions with `id`, `role`, and add `username` if needed. Keep the session shape stable so future per-user passwords only change `authorize()`.
 4. Rate limiting on sign-in (per IP and per identifier, e.g. 5 attempts / 15 minutes) using an in-process store for MVP (Redis-backed later in Phase 5).
-5. Role-based redirect after login: admin → `/dashboard`, tester → `/my-dashboard` (or agreed paths).
+5. Role-based redirect after login: admin â†’ `/dashboard`, tester â†’ `/my-dashboard` (or agreed paths).
 6. Backend authorization helper expanded from `requireUser`/`requireAdmin` into a permission service used by every protected handler: `requireAdmin`, `requireTester`, `canAccessProject(user, projectId)`, `canAccessModule(user, moduleId)`.
 7. No self-registration; admin creation remains an explicit seeded/manual operation.
 8. Tests: credentials verification, rate limit, role claim, unauthorized access rejection.
@@ -139,7 +139,7 @@ Verification performed:
 
 ---
 
-## 5. Phase 3 — Projects, team and assignments
+## 5. Phase 3 â€” Projects, team and assignments
 
 **Goal:** Represent the organization's real structure and who is responsible for what.
 
@@ -174,11 +174,11 @@ Implemented and verified:
 - No fake statistics were added; dashboard counts are real database counts/records.
 
 Verification performed:
-- `npm run db:setup` — applied `003_phase3.sql` on local `testhub`.
-- `npm run typecheck` — passed.
-- `npm run lint` — passed.
-- `npm test` — passed (14/14), including new permission and API authorization tests.
-- `npm run build` — passed (Next.js 16.5.3 Turbopack; routes include `/projects`, `/projects/[id]`, `/team`, `/team/[id]`, and Phase 3 API routes).
+- `npm run db:setup` â€” applied `003_phase3.sql` on local `testhub`.
+- `npm run typecheck` â€” passed.
+- `npm run lint` â€” passed.
+- `npm test` â€” passed (14/14), including new permission and API authorization tests.
+- `npm run build` â€” passed (Next.js 16.5.3 Turbopack; routes include `/projects`, `/projects/[id]`, `/team`, `/team/[id]`, and Phase 3 API routes).
 
 Notes:
 - `server-only` was added as a dependency to mark server data modules explicitly. `npm install` updated `package-lock.json` substantially; build/tests passed after install.
@@ -186,14 +186,14 @@ Notes:
 
 ---
 
-## 6. Phase 4 — Test management
+## 6. Phase 4 â€” Test management
 
 **Goal:** Model manual and automated testing without conflating them.
 
 ### Data additions
 `test_suites`, `test_cases`, `test_steps`, `test_case_tags`, `artifacts`, `manual_test_executions`, `test_runs`/`test_results` extended (keeping legacy read compatibility if needed), `test_attempts`.
 
-- `test_cases`: manual/automated flag, module, title, description, preconditions, steps, expected result, priority, severity, status, owner, approval flag (AI-generated cases require human approval — future).
+- `test_cases`: manual/automated flag, module, title, description, preconditions, steps, expected result, priority, severity, status, owner, approval flag (AI-generated cases require human approval â€” future).
 - `manual_test_executions`: `tester_id`, `test_case_id`, expected/actual, status, comments, evidence, timestamps.
 - `artifacts`: storage path, MIME type, size, uploaded_by, linked entity; local filesystem storage with safe path handling.
 - Automated results keep `source = AUTOMATED` and are only written by the worker, never by manual UI actions.
@@ -202,7 +202,7 @@ Notes:
 1. Test case list/detail/create/edit UI for admins and assigned testers.
 2. Manual execution form: steps, expected vs actual, pass/fail/blocked/skipped, comments, screenshot/evidence upload.
 3. Save draft (in progress) vs finalize result.
-4. Automated test discovery scaffold (repository scanning) — implementation only after Phase 5; no invented results.
+4. Automated test discovery scaffold (repository scanning) â€” implementation only after Phase 5; no invented results.
 5. Tests: status transitions, evidence ownership checks, manual vs automated separation.
 
 ### Exit criteria
@@ -221,20 +221,20 @@ Implemented and verified:
 - Evidence files are stored locally with UUID names, size/type validation, and path normalization. No fake automated results are created.
 
 Verification performed:
-- `npm run db:setup` — applied `004_phase4_test_management.sql` on local `testhub`.
-- `npm run typecheck` — passed.
-- `npm run lint` — passed.
-- `npm test` — passed (21/21), including case/execution/artifact authorization tests.
-- `npm run build` — passed (Next.js 16.5.3 Turbopack; Phase 4 routes/pages present).
+- `npm run db:setup` â€” applied `004_phase4_test_management.sql` on local `testhub`.
+- `npm run typecheck` â€” passed.
+- `npm run lint` â€” passed.
+- `npm test` â€” passed (21/21), including case/execution/artifact authorization tests.
+- `npm run build` â€” passed (Next.js 16.5.3 Turbopack; Phase 4 routes/pages present).
 
 Notes:
 - Automated discovery/runner is intentionally deferred to Phase 5+. Automated tables exist only as schema foundations and remain empty.
 - Test-case owner/assignment-specific workflow beyond project/module access is minimal; current CRUD is allowed for admins and assigned testers within scope.
-- Local artifact storage is suitable for the 5–6 user local-first MVP; production/object storage hardening is a later concern.
+- Local artifact storage is suitable for the 5â€“6 user local-first MVP; production/object storage hardening is a later concern.
 
 ---
 
-## 7. Phase 5 — Test execution
+## 7. Phase 5 â€” Test execution
 
 **Goal:** Runs survive page refreshes and execute outside the API process.
 
@@ -267,11 +267,11 @@ Implemented (foundation, verified by static checks):
 - No fake automated test results are generated; run outcome reflects real command execution/logs.
 
 Verification performed:
-- `npm run db:setup` — applied `005_phase5_runs.sql` on local `testhub`.
-- `npm run typecheck` — passed.
-- `npm run lint` — passed.
-- `npm test` — passed (30/30), including run authorization and artifact path-safety tests.
-- `npm run build` — passed (Next.js 16.5.3 Turbopack).
+- `npm run db:setup` â€” applied `005_phase5_runs.sql` on local `testhub`.
+- `npm run typecheck` â€” passed.
+- `npm run lint` â€” passed.
+- `npm test` â€” passed (30/30), including run authorization and artifact path-safety tests.
+- `npm run build` â€” passed (Next.js 16.5.3 Turbopack).
 
 Notes / not fully proven in this environment:
 - Docker/Redis were not started in this session; runtime end-to-end queue execution was not executed here. The worker/queue code is in place and requires Redis (`REDIS_URL`) + worker process.
@@ -279,7 +279,7 @@ Notes / not fully proven in this environment:
 - Playwright-specific trace/video auto-discovery is not implemented; worker stores command logs as artifacts. A Playwright command can be allowlisted and its own reporters/output can be used, but automatic ingestion into `test_results/test_attempts` is still pending.
 - Worker command execution is constrained to server-configured allowlist labels; do not put untrusted commands in `TESTHUB_ALLOWED_RUN_COMMANDS`.
 
-## 8. Phase 6 — Reports and admin oversight
+## 8. Phase 6 â€” Reports and admin oversight
 
 **Goal:** Consolidated, reviewable accounts of testers' work.
 
@@ -296,7 +296,7 @@ Notes / not fully proven in this environment:
 3. Admin can open full report, inspect individual results and evidence, approve, request changes, comment.
 4. Tester sees review feedback and can edit/resubmit, preserving history.
 5. Centralized views: team overview, project overview, module overview, test overview, report overview, tester activity.
-6. Admin can drill from team summary → report → individual test results.
+6. Admin can drill from team summary â†’ report â†’ individual test results.
 7. Metrics framed as visibility, not performance scoring (no "tests passed = better tester" rankings).
 8. Tests: report author identity, version preservation, review permissions, filter correctness.
 
@@ -305,11 +305,11 @@ Notes / not fully proven in this environment:
 
 ---
 
-## 9. Phase 7 — Analytics and advanced features
+## 9. Phase 7 â€” Analytics and advanced features
 
-Started only after Phases 1–6 were verified. Completed slices: execution trends, regression/quality signals, quality gates, local scheduled runs, inbound CI/webhooks, and AI-assisted test generation with mandatory human approval. Remaining follow-ups (not Phase 7): Socket.IO live run updates and Playwright trace/video auto-ingestion. Use local/free tooling; no paid AI APIs in MVP.
+Started only after Phases 1â€“6 were verified. Completed slices: execution trends, regression/quality signals, quality gates, local scheduled runs, inbound CI/webhooks, and AI-assisted test generation with mandatory human approval. Remaining follow-ups (not Phase 7): Socket.IO live run updates and Playwright trace/video auto-ingestion. Use local/free tooling; no paid AI APIs in MVP.
 
-### Phase 7A result (2026-12-18) — Analytics/visibility dashboard
+### Phase 7A result (2026-12-18) â€” Analytics/visibility dashboard
 Implemented and verified (read-only, real data only):
 - Added scoped analytics data layer `lib/data/analytics.ts` (admin overview; tester scoped to visible projects/modules/cases, own manual executions, visible runs, own reports). No fake/estimated metrics.
 - Added analytics page `app/(app)/analytics/page.tsx` and nav link.
@@ -317,16 +317,16 @@ Implemented and verified (read-only, real data only):
 - Added authorization test `tests/api/analytics-authorization.test.ts`.
 
 Verification performed:
-- `npm run typecheck` — passed.
-- `npm run lint` — passed.
-- `npm test` — passed (39/39).
-- `npm run build` — passed (Next.js 16.5.3 Turbopack).
+- `npm run typecheck` â€” passed.
+- `npm run lint` â€” passed.
+- `npm test` â€” passed (39/39).
+- `npm run build` â€” passed (Next.js 16.5.3 Turbopack).
 
 Notes:
 - Metrics are visibility-focused (no tester ranking/performance scoring).
 - Trends are simple real-record counts by status and last-30-day counts; deeper trend charts/regression tracking/quality gates remain candidates (Phase 7B+).
 
-### Phase 7B result (2026-12-18) — Basic regression/quality signals
+### Phase 7B result (2026-12-18) â€” Basic regression/quality signals
 Implemented and verified (read-only, real data only):
 - Added scoped quality-signal data layer `lib/data/quality.ts` (latest final manual execution per visible test case, failed/blocked manual executions, failed/cancelled runs, reports needing attention).
 - Added page `app/(app)/quality/page.tsx` and nav link.
@@ -334,12 +334,12 @@ Implemented and verified (read-only, real data only):
 - Added authorization test `tests/api/quality-authorization.test.ts`.
 
 Verification performed:
-- `npm run typecheck` — passed.
-- `npm run lint` — passed.
-- `npm test` — passed (41/41).
-- `npm run build` — passed (Next.js 16.5.3 Turbopack).
+- `npm run typecheck` â€” passed.
+- `npm run lint` â€” passed.
+- `npm test` â€” passed (41/41).
+- `npm run build` â€” passed (Next.js 16.5.3 Turbopack).
 
-### Phase 7C result (2026-12-19) — Quality gates/policies
+### Phase 7C result (2026-12-19) â€” Quality gates/policies
 Implemented and verified (real records only, backend-enforced):
 - Added additive migration `db/migrations/007_quality_gates.sql` (`quality_gate_policies`) and applied it locally via `npm run db:setup`.
 - Added scoped data layer `lib/data/quality-gates.ts`: admin-only policy CRUD helpers, three real-record policy types (`NO_FAILED_MANUAL_EXECUTIONS`, `LATEST_RUN_COMPLETED`, `NO_PENDING_REPORT_REVIEWS`), evaluation with PASS/FAIL/NOT_APPLICABLE + reasons/evidence, and scoped project gate summaries.
@@ -349,17 +349,17 @@ Implemented and verified (real records only, backend-enforced):
 - Added tests: `tests/lib/quality-gates.test.ts` (evaluation from real records) and `tests/api/quality-gate-authorization.test.ts` (anonymous rejected, out-of-scope 404, authorized evaluations).
 
 Verification performed:
-- `npm run db:setup` — applied `007_quality_gates.sql` on local `testhub`.
-- `npm run typecheck` — passed.
-- `npm run lint` — passed.
-- `npm test` — passed (46/46).
-- `npm run build` — passed (Next.js 16.5.3 Turbopack).
+- `npm run db:setup` â€” applied `007_quality_gates.sql` on local `testhub`.
+- `npm run typecheck` â€” passed.
+- `npm run lint` â€” passed.
+- `npm test` â€” passed (46/46).
+- `npm run build` â€” passed (Next.js 16.5.3 Turbopack).
 
 Notes:
 - Gate status is a visibility signal derived from stored records; it does not block actions or produce fake results.
 - Policy management is admin-only; read is scoped to project access.
 
-### Phase 7D result (2026-12-19) — Trend charts from real records
+### Phase 7D result (2026-12-19) â€” Trend charts from real records
 Implemented and verified (read-only, scoped, real data only):
 - Added scoped data layer `lib/data/trends.ts`: 7/30/90-day ranges (default 30), daily UTC buckets, real status counts for manual executions (tester = own records), automated runs (assignment-scoped for testers), and reports (author-scoped for testers), plus optional project filter checked against project access.
 - Added page `app/(app)/trends/page.tsx` with filters and per-series stacked bars/tables, and a nav link.
@@ -367,16 +367,16 @@ Implemented and verified (read-only, scoped, real data only):
 - Added tests: `tests/lib/trends.test.ts` (range parsing, empty buckets, scoped counts, project filter) and `tests/api/trends-authorization.test.ts` (anonymous rejected, user/range passed to scoped layer, out-of-scope project filter ignored).
 
 Verification performed:
-- `npm run typecheck` — passed.
-- `npm run lint` — passed.
-- `npm test` — passed (52/52).
-- `npm run build` — passed (Next.js 16.5.3 Turbopack).
+- `npm run typecheck` â€” passed.
+- `npm run lint` â€” passed.
+- `npm test` â€” passed (52/52).
+- `npm run build` â€” passed (Next.js 16.5.3 Turbopack).
 
 Notes:
 - Days with no records are shown as empty; no interpolated or fabricated data.
 - Trend counts reflect stored record statuses only; automated run counts do not imply normalized test results.
 
-### Phase 7E result (2026-12-19) — Local scheduled runs
+### Phase 7E result (2026-12-19) â€” Local scheduled runs
 Implemented and verified (real runs, local worker only):
 - Added additive migration `db/migrations/008_scheduled_runs.sql` (`scheduled_runs`, `test_runs.scheduled_run_id`) and applied it locally via `npm run db:setup`.
 - Added scoped data layer `lib/data/schedules.ts` (admin CRUD helpers, tester scoping by project/test assignments, no stored command exposed to testers) and shared pure helpers `worker/schedule-functions.mjs` (allowlist parsing/validation, interval math, poll interval parsing).
@@ -386,19 +386,19 @@ Implemented and verified (real runs, local worker only):
 - Added tests: `tests/lib/schedule-functions.test.ts`, `tests/lib/schedules.test.ts`, `tests/api/schedules-authorization.test.ts`.
 
 Verification performed:
-- `npm run db:setup` — applied `008_scheduled_runs.sql` on local `testhub`.
-- `npm run typecheck` — passed.
-- `npm run lint` — passed.
-- `npm test` — passed (65/65).
-- `npm run build` — passed (Next.js 16.5.3 Turbopack).
-- `node --check worker/run-worker.mjs` and `node --check worker/schedule-functions.mjs` — passed.
+- `npm run db:setup` â€” applied `008_scheduled_runs.sql` on local `testhub`.
+- `npm run typecheck` â€” passed.
+- `npm run lint` â€” passed.
+- `npm test` â€” passed (65/65).
+- `npm run build` â€” passed (Next.js 16.5.3 Turbopack).
+- `node --check worker/run-worker.mjs` and `node --check worker/schedule-functions.mjs` â€” passed.
 
 Notes:
 - Schedules are local-only; no external CI or network calls. The separate worker must be running with Redis configured for schedules to fire.
 - Missed occurrences while the worker is stopped are not backfilled; the next run is scheduled from the time the due schedule is claimed.
 - Runtime end-to-end execution still requires a running Redis + worker process; not performed in this session (same limitation as Phase 5).
 
-### Phase 7F result (2026-12-19) — Local CI/webhooks
+### Phase 7F result (2026-12-19) â€” Local CI/webhooks
 Implemented and verified (inbound only, real run records only):
 - Added additive migration `db/migrations/009_ci_webhooks.sql` (`ci_webhook_configs`, `ci_webhook_events`) and applied it locally via `npm run db:setup`.
 - Added strict allowlisted payload parsing (`lib/webhooks/payload.ts`) and constant-time secret validation (`lib/webhooks/auth.ts`) using the server-only `TESTHUB_WEBHOOK_SECRET` via the `x-testhub-webhook-secret` header. No session auth is used on the webhook endpoint; failed secret attempts use the in-process `ci-webhook-secret` rate-limit key.
@@ -409,18 +409,18 @@ Implemented and verified (inbound only, real run records only):
 - Removed the explicit `runtime = "nodejs"` export from the CI route because it is incompatible with the project's enabled Cache Components; Node.js runtime remains the default.
 
 Verification performed:
-- `npm run db:setup` — applied `009_ci_webhooks.sql` on local `testhub`.
-- `npm run typecheck` — passed.
-- `npm run lint` — passed.
-- `npm test` — passed (84/84).
-- `npm run build` — passed (Next.js 16.5.3 Turbopack).
+- `npm run db:setup` â€” applied `009_ci_webhooks.sql` on local `testhub`.
+- `npm run typecheck` â€” passed.
+- `npm run lint` â€” passed.
+- `npm test` â€” passed (84/84).
+- `npm run build` â€” passed (Next.js 16.5.3 Turbopack).
 
 Notes:
 - Webhooks are inbound-only; no outbound CI calls and no external service credentials beyond the server-held shared secret.
 - Replays of the same `projectId`/`externalId`/`event` return the original run. Runs carry `trigger = WEBHOOK` and mapped statuses only; no local command is executed.
 - CI/webhook runtime still requires a configured secret and an active per-project admin config; no live CI provider was exercised in this session.
 
-### Phase 7G result (2026-12-19) — Local AI-assisted test drafts
+### Phase 7G result (2026-12-19) â€” Local AI-assisted test drafts
 Implemented and verified with the approved boundaries (local/free models only, real project context, verified facts kept separate from suggestions, mandatory human approval, no test execution, no automatic changes to approved cases, full audit trail):
 - Added additive migration `db/migrations/010_ai_drafting.sql` (`ai_test_case_drafts`, `ai_draft_events`) and applied it locally via `npm run db:setup`. Drafts are stored apart from `test_cases`; nothing becomes active until approval.
 - Added local-only AI config/client (`lib/ai/config.ts`, `lib/ai/client.ts`): accepts only loopback HTTP origins (Ollama or OpenAI-compatible alternate), rejects remote/non-http/credentialed/path-bearing URLs, and bounds request timeout.
@@ -431,11 +431,11 @@ Implemented and verified with the approved boundaries (local/free models only, r
 - Added `/ai-drafts` list/generate UI and `/ai-drafts/[id]` detail showing verified facts vs AI suggestions, original model output, human-edit form, admin review actions, and audit trail; added nav link and documented `TESTHUB_AI_*` variables in `.env.example`.
 
 Verification performed:
-- `npm run db:setup` — applied `010_ai_drafting.sql` on local `testhub`.
-- `npm run typecheck` — passed.
-- `npm run lint` — passed.
-- `npm test` — passed (112/112), including new config, output/prompt, context, client, service, data/approval, and API authorization suites.
-- `npm run build` — passed (Next.js 16.5.3 Turbopack; new `/ai-drafts` and AI API routes present).
+- `npm run db:setup` â€” applied `010_ai_drafting.sql` on local `testhub`.
+- `npm run typecheck` â€” passed.
+- `npm run lint` â€” passed.
+- `npm test` â€” passed (112/112), including new config, output/prompt, context, client, service, data/approval, and API authorization suites.
+- `npm run build` â€” passed (Next.js 16.5.3 Turbopack; new `/ai-drafts` and AI API routes present).
 
 Notes:
 - No live local model was exercised in-session; the local client is covered with mocked HTTP responses. Configure `TESTHUB_AI_BASE_URL` and `TESTHUB_AI_MODEL` plus a running local model to use the UI.
@@ -447,7 +447,7 @@ Implemented and verified:
 - Added local Playwright baseline specs in `tests/e2e/` (smoke, axe accessibility, internal links/assets, baseline security headers) plus `playwright.config.ts`, security headers in `next.config.ts`, npm scripts (`test:e2e*`, `audit:prod`, `gate:static`, `gate:minimum`), allowlist command examples in `.env.example`, and README documentation.
 - Verification passed: `npm run typecheck`, `npm run lint`, `npm test` (121/121), `npm run build`, `npm run test:e2e` (14 passed across Chromium + mobile).
 
-### Phase 8C result (2026-12-24) — Local folder runs and per-run report folders
+### Phase 8C result (2026-12-24) â€” Local folder runs and per-run report folders
 Approved scope: Git URL + allowlisted local folder (`E:\office__project\`), local mode runs the current working tree as-is (no install, no branch switch, never deletes source), per-run report folder with browsable UI index, migration and tests, no auto-created QA report.
 - Additive migration `db/migrations/013_local_runs_and_reports.sql` adds `source_type`, `local_path`, `report_dir`, `report_generated_at`, parsed test counts, step `log_storage_path`, and an index.
 - `worker/local-paths.mjs` + `lib/repo-runs/local.ts` validate allowlisted roots, reject `..`, symlink escapes, files, and missing paths, and discover direct project subfolders.
@@ -462,16 +462,16 @@ Notes:
 - E2E gate covers public/no-DB pages; protected-route browser flows were additionally exercised live with a temporary admin fixture.
 - Live worker verification: a local run against `E:\office__project\admin-frontend` passed folder verification, skipped install (as-is), and recorded a real CRA build failure in the minimum gate (no invented pass); `data/reports/runs/<id>/` was generated with `summary.json`, `report.md`, `steps/*.log`, and **Not available** parsed counts because no result artifacts existed. The live run exposed a real worker SQL bug (`${k}=${i + 2}` missing `$` in `updateRepoRun`/`updateRepoStep`), which was fixed and re-verified. A manual non-watch CRA test check also failed on `node_modules/axios/index.js` (Jest ESM parse error), confirming the need to report real project failures rather than mask them.
 
-### Phase 8B result (2026-12-20) — Repository test runs
+### Phase 8B result (2026-12-20) â€” Repository test runs
 Implemented and verified with the approved MVP boundaries (trusted repos, local worker folder, server-configured credentials only, no source upload, no arbitrary UI shell commands):
 - Added additive migration `db/migrations/012_repo_test_runs.sql` (`repo_test_runs`, `repo_test_run_steps`) and applied it locally.
 - Added HTTPS/SSH URL validation and allowlisting (`lib/repo-runs/git.ts`), `git ls-remote` branch discovery/default-branch detection, protected-branch role checks (tester cannot select main/master; admin can), and credential redaction.
-- Added scoped repo-run data layer, queue producer (`testhub-repo-runs`), and worker pipeline: shallow clone → install if `package.json` → Test Hub minimum gate (available repo scripts/audit) → repo tests (`npm test`), with skip reasons including `No test found`, step logs/durations, cancellation, 15m/30m limits, workspace cleanup, and persisted log artifact.
-- Added `/repo-runs` list/start UI with paste URL → load branches → select branch → start, and `/repo-runs/[id]` detail with animated step timeline, status badges, durations, logs, and 3-second auto-refresh while active. Added nav/topbar labels, API auth tests, URL/branch/planner tests, and `.env.example`/README documentation.
+- Added scoped repo-run data layer, queue producer (`testhub-repo-runs`), and worker pipeline: shallow clone â†’ install if `package.json` â†’ Task Management Center minimum gate (available repo scripts/audit) â†’ repo tests (`npm test`), with skip reasons including `No test found`, step logs/durations, cancellation, 15m/30m limits, workspace cleanup, and persisted log artifact.
+- Added `/repo-runs` list/start UI with paste URL â†’ load branches â†’ select branch â†’ start, and `/repo-runs/[id]` detail with animated step timeline, status badges, durations, logs, and 3-second auto-refresh while active. Added nav/topbar labels, API auth tests, URL/branch/planner tests, and `.env.example`/README documentation.
 
 Verification performed:
-- `npm run db:setup` — applied `012_repo_test_runs.sql`.
-- `npm run typecheck`, `npm run lint`, `npm test` (139/139), `npm run build`, `node --check worker/run-worker.mjs` — passed.
+- `npm run db:setup` â€” applied `012_repo_test_runs.sql`.
+- `npm run typecheck`, `npm run lint`, `npm test` (139/139), `npm run build`, `node --check worker/run-worker.mjs` â€” passed.
 
 Notes:
 - Docker is not used as a sandbox in this MVP; it remains useful for local Postgres/Redis. A container-isolated execution mode is a future hardening step.
@@ -487,11 +487,11 @@ Implemented and verified:
 - Added dashboard/team drill-down links for reports (admin report count/inbox, tester report summary, team -> reports by author).
 
 Verification performed:
-- `npm run db:setup` — applied `006_phase6_reports.sql` on local `testhub`.
-- `npm run typecheck` — passed.
-- `npm run lint` — passed.
-- `npm test` — passed (37/37), including report API authorization and report version-preservation tests.
-- `npm run build` — passed (Next.js 16.5.3 Turbopack).
+- `npm run db:setup` â€” applied `006_phase6_reports.sql` on local `testhub`.
+- `npm run typecheck` â€” passed.
+- `npm run lint` â€” passed.
+- `npm test` â€” passed (37/37), including report API authorization and report version-preservation tests.
+- `npm run build` â€” passed (Next.js 16.5.3 Turbopack).
 
 Notes:
 - Manual totals are computed from selected final manual executions (real records). Automated runs are attached as evidence; normalized automated result totals/attempt ingestion remain pending (Phase 5 follow-up).
@@ -501,12 +501,12 @@ Notes:
 
 ## 10. Documentation to maintain
 
-- `PROJECT_AUDIT.md` — update when the architecture decision is made and as phases complete.
-- `IMPLEMENTATION_PLAN.md` — record decisions and phase status here.
-- `README.md` — replace starter content with real local setup, role accounts, and verification commands.
-- `.env.example` — variable names and descriptions only.
-- API documentation — Swagger if Option B, otherwise a typed endpoint reference.
-- `AGENTS.md` — Next.js agent rules are intentionally re-created by `next dev`; keep it committed with project changes so the tree stays clean.
+- `PROJECT_AUDIT.md` â€” update when the architecture decision is made and as phases complete.
+- `IMPLEMENTATION_PLAN.md` â€” record decisions and phase status here.
+- `README.md` â€” replace starter content with real local setup, role accounts, and verification commands.
+- `.env.example` â€” variable names and descriptions only.
+- API documentation â€” Swagger if Option B, otherwise a typed endpoint reference.
+- `AGENTS.md` â€” Next.js agent rules are intentionally re-created by `next dev`; keep it committed with project changes so the tree stays clean.
 
 ---
 
@@ -523,7 +523,7 @@ npm test                   # once the test runner is configured in Phase 1
 ```
 
 Health checks:
-- `GET http://localhost:3000/api/db-check` → `{ ok: true, db: "testhub", ... }`
+- `GET http://localhost:3000/api/db-check` â†’ `{ ok: true, db: "testhub", ... }`
 - (Option B) `GET http://localhost:3001/health` and Swagger at `/api-docs`.
 - Redis reachable on port 6379 once Docker Compose is started (Phase 5).
 
@@ -538,4 +538,5 @@ Manual smoke tests per phase are listed in that phase's exit criteria. No phase 
 | 1 | Backend topology: Next.js monolith first vs NestJS now | **Next.js first** (approved) | Phase 1 stays in one app; worker/NestJS deferred to Phase 5 |
 | 2 | Shared password source, hashing, admin password, identifier format | **Env var + salted hash, separate admin password, email login** (approved) | Phase 2 design; no credential in source/frontend |
 | 3 | Fresh `testhub` DB vs in-place legacy migration | **Fresh `testhub` DB** (approved) | Phase 1 creates new DB; legacy DB untouched |
-| 4 | Rename `member` role → `tester` | _Assumed yes — tell me if you disagree_ | Auth types, DB values, guards |
+| 4 | Rename `member` role â†’ `tester` | _Assumed yes â€” tell me if you disagree_ | Auth types, DB values, guards |
+

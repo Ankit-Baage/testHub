@@ -1,4 +1,4 @@
-import "server-only";
+﻿import "server-only";
 
 import { createHash } from "node:crypto";
 import { pool } from "../db";
@@ -14,7 +14,7 @@ function shorten(value: unknown, max: number): string {
 
 /**
  * Builds the only project information the model sees. Every field here is read
- * from TestHub records at generation time and is stored with the draft as the
+ * from Task Management Center records at generation time and is stored with the draft as the
  * verified-facts snapshot.
  */
 export async function buildAiProjectContext(projectId: number): Promise<AiProjectContext> {
@@ -113,3 +113,4 @@ export async function buildAiProjectContext(projectId: number): Promise<AiProjec
 export function contextDigest(context: AiProjectContext): string {
   return createHash("sha256").update(JSON.stringify(context)).digest("hex");
 }
+

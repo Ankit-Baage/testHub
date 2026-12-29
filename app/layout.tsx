@@ -1,4 +1,4 @@
-import type { Metadata, Viewport } from "next";
+﻿import type { Metadata, Viewport } from "next";
 import { Inter, JetBrains_Mono, Plus_Jakarta_Sans } from "next/font/google";
 import "./globals.css";
 import { OfflineBanner } from "./offline-banner";
@@ -25,20 +25,20 @@ const jetbrainsMono = JetBrains_Mono({
 
 export const metadata: Metadata = {
   title: {
-    default: "DevCrew",
+    default: "Task Management Center",
     template: "%s",
   },
   description: "A shared workspace for assigning and tracking work across technical teams.",
-  applicationName: "DevCrew",
+  applicationName: "Task Management Center",
   manifest: "/manifest.webmanifest",
   appleWebApp: {
     capable: true,
-    title: "DevCrew",
+    title: "Task Management Center",
     statusBarStyle: "default",
   },
   icons: {
-    icon: [{ url: "/icon.svg", type: "image/svg+xml" }],
-    apple: [{ url: "/icon.svg", type: "image/svg+xml" }],
+    icon: [{ url: "/logo__login.png", type: "image/png", sizes: "44x44" }],
+    apple: [{ url: "/logo__login.png", type: "image/png", sizes: "44x44" }],
   },
 };
 
@@ -62,3 +62,4 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
     </html>
   );
 }
+

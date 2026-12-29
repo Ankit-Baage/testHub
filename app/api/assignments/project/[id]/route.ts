@@ -1,11 +1,12 @@
 import { NextResponse } from "next/server";
-import { requireApiAdmin, requireApiUser } from "../../../../../lib/auth/api";
+import { requireApiTechLead, requireApiUser } from "../../../../../lib/auth/api";
 import { isAdmin } from "../../../../../config/auth";
 import { getProjectAssignmentById, updateProjectAssignmentStatus, deactivateProjectAssignment } from "../../../../../lib/data/assignments";
 import { recordActivity } from "../../../../../lib/data/activity";
 import { pool } from "../../../../../lib/db";
 import { parseOptionalDate, parseText } from "../../../projects/_validation";
 import { assignmentStatuses } from "../../../../../lib/data/types";
+import { canAccessProject } from "../../../../../lib/data/access";
 
 type Ctx = { params: Promise<{ id: string }> };
 function parseIdParam(id: string) { return /^\d+$/.test(id) && Number(id) > 0 ? Number(id) : null; }
@@ -25,11 +26,13 @@ export async function GET(_request: Request, ctx: Ctx) {
 }
 
 export async function PATCH(request: Request, ctx: Ctx) {
-  const result = await requireApiAdmin();
+  const result = await requireApiTechLead();
   if (result.error) return result.error;
   const { id } = await ctx.params;
   const assignmentId = parseIdParam(id);
   if (!assignmentId) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  const existing = await getProjectAssignmentById(assignmentId);
+  if (!existing || !(await canAccessProject(result.user, existing.projectId))) return NextResponse.json({ error: "Not found." }, { status: 404 });
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 }); }
   const input = (body ?? {}) as Record<string, unknown>;
@@ -43,11 +46,13 @@ export async function PATCH(request: Request, ctx: Ctx) {
 }
 
 export async function DELETE(_request: Request, ctx: Ctx) {
-  const result = await requireApiAdmin();
+  const result = await requireApiTechLead();
   if (result.error) return result.error;
   const { id } = await ctx.params;
   const assignmentId = parseIdParam(id);
   if (!assignmentId) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  const existing = await getProjectAssignmentById(assignmentId);
+  if (!existing || !(await canAccessProject(result.user, existing.projectId))) return NextResponse.json({ error: "Not found." }, { status: 404 });
   const removed = await deactivateProjectAssignment(assignmentId);
   if (!removed) return NextResponse.json({ error: "Not found." }, { status: 404 });
   await recordActivity(pool, { actorId: result.user.id, entityType: "project_assignment", entityId: assignmentId, action: "project_assignment.removed", details: { projectId: removed.projectId, assigneeId: removed.assigneeId, source: "api" } });

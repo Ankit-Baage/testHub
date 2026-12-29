@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { Suspense } from "react";
 import { notFound } from "next/navigation";
 import { ConnectivityFallback } from "../../../../components/ui/ConnectivityFallback";
@@ -18,12 +18,12 @@ import {
   updateAiDraftAction,
 } from "../../../../features/ai-drafts/actions";
 
-export const metadata = { title: "AI draft — DevCrew" };
+export const metadata = { title: "AI draft â€” DevCrew" };
 
 type Props = { params: Promise<{ id: string }> };
 
 function formatDate(value: Date | null): string {
-  return value ? value.toISOString().slice(0, 19).replace("T", " ") : "—";
+  return value ? value.toISOString().slice(0, 19).replace("T", " ") : "â€”";
 }
 
 async function AiDraftDetailContent({ params }: Props) {
@@ -52,8 +52,8 @@ async function AiDraftDetailContent({ params }: Props) {
         </p>
         <h1 className="mt-1 ui-title">{draft.title}</h1>
         <p className="mt-1 text-sm text-muted">
-          Status: <StatusBadge value={draft.status} /> · Model: {draft.model || "—"} ·
-          Created by {draft.createdByName || draft.createdBy} · No test was executed.
+          Status: <StatusBadge value={draft.status} /> Â· Model: {draft.model || "â€”"} Â·
+          Created by {draft.createdByName || draft.createdBy} Â· No test was executed.
         </p>
         {draft.approvedTestCaseId && (
           <p className="mt-2 text-sm">
@@ -65,20 +65,20 @@ async function AiDraftDetailContent({ params }: Props) {
       </div>
 
       <section className="ui-card ui-card-info p-4">
-        <h2 className="font-medium text-blue-900">Verified facts from DevCrew (snapshot)</h2>
+        <h2 className="font-medium text-blue-900">Verified facts from Task Management Center (snapshot)</h2>
         <p className="mt-1 text-xs text-blue-800">
           These values were read from the database when the draft was generated. They are not AI claims.
         </p>
         <dl className="mt-3 grid gap-3 text-sm sm:grid-cols-2">
           <div><dt className="text-muted">Project</dt><dd>{draft.verifiedContext.project.name} ({draft.verifiedContext.project.code})</dd></div>
-          <div><dt className="text-muted">Snapshot time (UTC)</dt><dd>{draft.verifiedContext.generatedAt || "—"}</dd></div>
-          <div className="sm:col-span-2"><dt className="text-muted">Project description</dt><dd className="whitespace-pre-wrap">{draft.verifiedContext.project.description || "—"}</dd></div>
+          <div><dt className="text-muted">Snapshot time (UTC)</dt><dd>{draft.verifiedContext.generatedAt || "â€”"}</dd></div>
+          <div className="sm:col-span-2"><dt className="text-muted">Project description</dt><dd className="whitespace-pre-wrap">{draft.verifiedContext.project.description || "â€”"}</dd></div>
         </dl>
         <div className="mt-3">
           <h3 className="text-sm font-medium">Modules in project</h3>
           <p className="mt-1 text-sm text-ink">
             {draft.verifiedContext.modules.length === 0
-              ? "—"
+              ? "â€”"
               : draft.verifiedContext.modules.map((m) => `${m.name} (${m.code})`).join(", ")}
           </p>
         </div>
@@ -90,7 +90,7 @@ async function AiDraftDetailContent({ params }: Props) {
             <ul className="mt-1 list-disc space-y-1 pl-5 text-sm text-ink">
               {draft.verifiedContext.existingCases.map((item) => (
                 <li key={item.id}>
-                  <Link href={`/test-cases/${item.id}`} className="underline">{item.title}</Link> · {item.moduleName} · {item.priority} · <StatusBadge value={item.status} /> · {item.steps.length} step(s)
+                  <Link href={`/test-cases/${item.id}`} className="underline">{item.title}</Link> Â· {item.moduleName} Â· {item.priority} Â· <StatusBadge value={item.status} /> Â· {item.steps.length} step(s)
                 </li>
               ))}
             </ul>
@@ -172,7 +172,7 @@ async function AiDraftDetailContent({ params }: Props) {
           <ol className="mt-3 space-y-2 text-sm">
             {events.map((event) => (
               <li key={event.id} className="border-l-2 pl-3">
-                <span className="font-medium">{event.action}</span> by {event.actorName || event.actorId} · {formatDate(event.createdAt)}
+                <span className="font-medium">{event.action}</span> by {event.actorName || event.actorId} Â· {formatDate(event.createdAt)}
                 {Object.keys(event.details).length > 0 && (
                   <span className="block text-xs text-muted">{JSON.stringify(event.details)}</span>
                 )}
@@ -185,7 +185,7 @@ async function AiDraftDetailContent({ params }: Props) {
         )}
         {draft.reviewedAt && (
           <p className="mt-1 text-xs text-muted">
-            Reviewed {formatDate(draft.reviewedAt)}{draft.reviewNote ? ` — ${draft.reviewNote}` : ""}.
+            Reviewed {formatDate(draft.reviewedAt)}{draft.reviewNote ? ` â€” ${draft.reviewNote}` : ""}.
           </p>
         )}
       </section>
@@ -200,3 +200,4 @@ export default function AiDraftDetailPage({ params }: Props) {
     </Suspense>
   );
 }
+

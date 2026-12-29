@@ -23,9 +23,7 @@ export function ResetPasswordForm({
   return (
     <div className="w-full max-w-md">
       <div className="mb-7 flex items-center gap-3.5">
-        <span className="grid h-12 w-12 place-items-center rounded-2xl bg-gradient-to-br from-brand to-accent text-white shadow-lg shadow-brand/25">
-          <DevCrewMark className="h-7 w-7 text-white" />
-        </span>
+        <DevCrewMark className="h-12 w-12 shadow-md shadow-brand/20" alt="" />
         <div>
           <DevCrewWordmark className="text-xl tracking-tight text-ink" />
           <p className="text-xs font-medium text-muted">Set a new password</p>

@@ -3,7 +3,7 @@ import { FolderKanban } from "lucide-react";
 import { PageHeader } from "../../../components/ui/PageHeader";
 import { ConnectivityFallback } from "../../../components/ui/ConnectivityFallback";
 import { requireUser } from "../../../lib/auth/session";
-import { isAdmin } from "../../../config/auth";
+import { isAdmin, isTechLead } from "../../../config/auth";
 import { listProjectsForUser } from "../../../lib/data/projects";
 import { createProjectAction } from "../../../features/projects/actions";
 import { ActionForm } from "../../../components/ui/ActionForm";
@@ -22,6 +22,7 @@ function fmtDate(value: Date): string {
 async function ProjectsContent() {
   const user = await requireUser();
   const admin = isAdmin(user.role);
+  const techLead = isTechLead(user.role);
   const projects = await listProjectsForUser(user);
 
   return (
@@ -36,7 +37,7 @@ async function ProjectsContent() {
         icon={FolderKanban}
       />
 
-      {admin && (
+      {techLead && (
         <section className="ui-card p-4">
           <h2 className="font-medium text-ink">Create project</h2>
           <p className="mt-1 text-sm text-muted">

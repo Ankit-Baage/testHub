@@ -205,7 +205,7 @@ function defaultSteps(sourceType: RepoRunSourceType): Array<{ key: RepoRunStepKe
   return [
     { key: "clone", label: sourceType === "LOCAL" ? "Verify local folder" : "Clone repository" },
     { key: "install", label: "Install dependencies" },
-    { key: "minimum_gate", label: "Test Hub minimum gate" },
+    { key: "minimum_gate", label: "Task Management Center minimum gate" },
     { key: "repo_tests", label: "Repository tests" },
   ];
 }
@@ -271,3 +271,4 @@ export async function requestRepoRunCancel(user: AccessUser, runId: number): Pro
   );
   return (result.rowCount ?? 0) > 0;
 }
+

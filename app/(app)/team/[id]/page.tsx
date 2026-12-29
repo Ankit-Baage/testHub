@@ -5,7 +5,7 @@ import { Briefcase, CalendarDays, Mail, UserRound } from "lucide-react";
 import { Avatar } from "../../../../components/ui/Avatar";
 import { StatusBadge } from "../../../../components/ui/StatusBadge";
 import { requireUser } from "../../../../lib/auth/session";
-import { isAdmin } from "../../../../config/auth";
+import { isAdmin, isTechLead } from "../../../../config/auth";
 import { getUserById } from "../../../../lib/data/team";
 import { avatarUrlForUser } from "../../../../lib/data/avatar-paths";
 import {
@@ -24,12 +24,12 @@ async function TeamMemberContent({ params }: Props) {
   if (!Number.isInteger(userId) || userId <= 0) notFound();
 
   const viewer = await requireUser();
-  if (!isAdmin(viewer.role) && viewer.id !== String(userId)) {
-    redirect("/my-dashboard");
-  }
-
   const member = await getUserById(userId);
   if (!member) notFound();
+  const isOwnTeamMember = isTechLead(viewer.role) && member.teamLeadId === viewer.id;
+  if (!isAdmin(viewer.role) && viewer.id !== String(userId) && !isOwnTeamMember) {
+    redirect("/my-dashboard");
+  }
 
   const [projectAssignments, moduleAssignments] = await Promise.all([
     listProjectAssignmentsForUser(userId),
@@ -47,10 +47,10 @@ async function TeamMemberContent({ params }: Props) {
         <div>
           <p className="text-xs font-medium text-muted">
             <Link
-              href={isAdmin(viewer.role) ? "/team" : "/my-dashboard"}
+              href={isAdmin(viewer.role) || isTechLead(viewer.role) ? "/team" : "/my-dashboard"}
               className="ui-link"
             >
-              {isAdmin(viewer.role) ? "Team" : "My dashboard"}
+              {isAdmin(viewer.role) || isTechLead(viewer.role) ? "Team" : "My dashboard"}
             </Link>{" "}
             / {member.name}
           </p>
@@ -64,7 +64,7 @@ async function TeamMemberContent({ params }: Props) {
       </div>
 
       <section className="ui-card flex flex-col gap-5 p-6 sm:flex-row sm:items-center">
-        <Avatar src={avatarUrl} name={member.name} size="xl" />
+        <Avatar src={avatarUrl} name={member.name} designation={member.designation || member.role} size="xl" />
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2.5">
             <h1 className="ui-title">{member.name}</h1>

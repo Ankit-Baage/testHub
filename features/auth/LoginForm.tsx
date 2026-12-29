@@ -1,10 +1,10 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
-import Image from "next/image";
 import { useActionState, useRef, useState, type FormEvent, type KeyboardEvent } from "react";
 import { Code2, Database, Eye, EyeOff, Loader2, Lock, Mail, Palette, ShieldCheck } from "lucide-react";
 import { DevCrewWordmark } from "../../components/brand/DevCrewWordmark";
+import { DevCrewMark } from "../../components/brand/DevCrewMark";
 import { loginWithStateAction, type LoginActionState } from "./actions";
 import { TeamIllustration } from "./TeamIllustration";
 
@@ -66,20 +66,13 @@ export function LoginForm() {
         <div aria-hidden="true" className="pointer-events-none absolute right-5 top-8 h-28 w-28 rounded-full bg-[#4F46E5]/20 blur-3xl" />
         <div className="relative z-10 flex flex-col lg:min-h-[544px] lg:justify-between">
         <div className="flex items-center gap-3">
-          <Image
-            src="/logo__login.png"
-            alt=""
-            width={44}
-            height={44}
-            priority
-            className="h-11 w-11 shrink-0 rounded-lg"
-          />
+          <DevCrewMark className="h-11 w-11" alt="" priority />
           <DevCrewWordmark className="text-xl text-white lg:text-2xl" />
         </div>
         <div className="mt-7 lg:mt-0">
           <div className="lg:hidden">
             <h1 className="text-2xl font-bold tracking-tight text-white">Welcome back</h1>
-            <p className="mt-1 text-sm text-white/75">Sign in to your DevCrew workspace.</p>
+            <p className="mt-1 text-sm text-white/75">Sign in to your Task Management Center workspace.</p>
             <Workstreams />
           </div>
           <div className="hidden lg:block">
@@ -162,3 +155,4 @@ export function LoginForm() {
     </div>
   );
 }
+

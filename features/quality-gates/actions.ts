@@ -1,7 +1,7 @@
 ﻿"use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "../../lib/auth/session";
+import { requireTechLead } from "../../lib/auth/session";
 import { pool } from "../../lib/db";
 import { recordActivity } from "../../lib/data/activity";
 import {
@@ -21,9 +21,17 @@ function message(error: unknown): string {
   return "The request could not be completed.";
 }
 
+async function assertOwnedProject(projectId: number, techLeadId: string) {
+  const project = await pool.query(
+    `SELECT 1 FROM projects WHERE id = $1 AND tech_lead_id = $2 AND is_active = TRUE`,
+    [projectId, techLeadId],
+  );
+  if (!project.rowCount) throw new ValidationError("Project not found in your team.");
+}
+
 export async function createQualityGatePolicyAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireTechLead();
     const projectId = parsePositiveId(formData.get("projectId"), "projectId");
     const name = readText(formData, "name", { required: true, max: 120 });
     const policyTypeRaw = readText(formData, "policyType", { required: true, max: 80 }).toUpperCase();
@@ -31,8 +39,7 @@ export async function createQualityGatePolicyAction(_prev: ActionState, formData
       return actionFailure("Policy type is invalid.");
     }
 
-    const project = await pool.query(`SELECT id FROM projects WHERE id = $1`, [projectId]);
-    if (!project.rows[0]) return actionFailure("Project not found.");
+    await assertOwnedProject(projectId, admin.id);
 
     const id = await createQualityGatePolicy({
       projectId,
@@ -59,13 +66,14 @@ export async function createQualityGatePolicyAction(_prev: ActionState, formData
 
 export async function toggleQualityGatePolicyAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireTechLead();
     const policyId = parsePositiveId(formData.get("policyId"), "policyId");
     const enabledRaw = String(formData.get("enabled") ?? "").trim().toLowerCase();
     if (enabledRaw !== "true" && enabledRaw !== "false") return actionFailure("Invalid value.");
 
     const policy = await getQualityGatePolicyById(policyId);
     if (!policy) return actionFailure("Policy not found.");
+    await assertOwnedProject(policy.projectId, admin.id);
 
     await setQualityGatePolicyEnabled(policyId, enabledRaw === "true");
     await recordActivity(pool, {
@@ -86,10 +94,11 @@ export async function toggleQualityGatePolicyAction(_prev: ActionState, formData
 
 export async function deleteQualityGatePolicyAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireTechLead();
     const policyId = parsePositiveId(formData.get("policyId"), "policyId");
     const policy = await getQualityGatePolicyById(policyId);
     if (!policy) return actionFailure("Policy not found.");
+    await assertOwnedProject(policy.projectId, admin.id);
 
     await deleteQualityGatePolicy(policyId);
     await recordActivity(pool, {

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireApiAdmin, requireApiUser } from "../../../../../lib/auth/api";
+import { requireApiTechLead, requireApiUser } from "../../../../../lib/auth/api";
 import { isAdmin } from "../../../../../config/auth";
 import { getProjectById } from "../../../../../lib/data/projects";
 import {
@@ -47,11 +47,13 @@ export async function GET(_request: Request, ctx: Ctx) {
 }
 
 export async function POST(request: Request, ctx: Ctx) {
-  const result = await requireApiAdmin();
+  const result = await requireApiTechLead();
   if (result.error) return result.error;
   const { id } = await ctx.params;
   const projectId = parseIdParam(id);
   if (!projectId) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  const projectAccess = await getProjectById(result.user, projectId);
+  if (!projectAccess) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
   let body: unknown;
   try { body = await request.json(); } catch { return NextResponse.json({ error: "Invalid JSON body." }, { status: 400 }); }
@@ -64,10 +66,12 @@ export async function POST(request: Request, ctx: Ctx) {
     const dueDate = parseOptionalDate(input.dueDate);
     const note = parseText(input.note, "note", 2000, false);
 
-    const assignee = await pool.query("SELECT id FROM users WHERE id = $1 AND role = 'tester' AND is_active = TRUE", [assigneeId]);
-    if (assignee.rowCount === 0) return NextResponse.json({ error: "Select an active tester." }, { status: 400 });
-    const project = await pool.query("SELECT id FROM projects WHERE id = $1 AND is_active = TRUE", [projectId]);
-    if (project.rowCount === 0) return NextResponse.json({ error: "Project not found." }, { status: 404 });
+    const assignee = await pool.query(
+      `SELECT id FROM users WHERE id = $1 AND role IN ('frontend_engineer', 'backend_engineer', 'tester', 'designer')
+        AND team_lead_id = $2 AND is_active = TRUE AND removed_at IS NULL`,
+      [assigneeId, result.user.id],
+    );
+    if (assignee.rowCount === 0) return NextResponse.json({ error: "Select an active member of your team." }, { status: 400 });
 
     if (scope === "PROJECT") {
       const assignmentId = await upsertProjectAssignment({

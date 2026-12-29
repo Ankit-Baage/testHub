@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireApiAdmin, requireApiUser } from "../../../lib/auth/api";
+import { requireApiTechLead, requireApiUser } from "../../../lib/auth/api";
 import { listProjectsForUser, createProject } from "../../../lib/data/projects";
 import { getDefaultOrganizationId } from "../../../lib/data/organization";
 import { recordActivity } from "../../../lib/data/activity";
@@ -14,7 +14,7 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
-  const result = await requireApiAdmin();
+  const result = await requireApiTechLead();
   if (result.error) return result.error;
   let body: unknown;
   try {
@@ -34,6 +34,7 @@ export async function POST(request: Request) {
       code,
       description,
       createdBy: result.user.id,
+      techLeadId: Number(result.user.id),
     });
     await recordActivity(pool, {
       actorId: result.user.id,

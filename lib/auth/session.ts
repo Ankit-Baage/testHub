@@ -1,7 +1,7 @@
 import { io } from "next/cache";
 import { redirect } from "next/navigation";
 import { auth } from "../../auth";
-import { authPaths, isAdmin } from "../../config/auth";
+import { authPaths, canManageTeamWork, isAdmin, isTechLead } from "../../config/auth";
 
 export type SessionUser = {
   id: string;
@@ -24,7 +24,19 @@ export async function requireUser() {
 // are sent to their home page instead of an endless redirect loop.
 export async function requireAdmin() {
   const user = await requireUser();
-  if (!isAdmin(user.role)) redirect(authPaths.testerHome);
+  if (!isAdmin(user.role)) redirect(isTechLead(user.role) ? authPaths.leadHome : authPaths.testerHome);
+  return user;
+}
+
+export async function requireLeadOrAdmin() {
+  const user = await requireUser();
+  if (!canManageTeamWork(user.role)) redirect(authPaths.testerHome);
+  return user;
+}
+
+export async function requireTechLead() {
+  const user = await requireUser();
+  if (!isTechLead(user.role)) redirect(isAdmin(user.role) ? authPaths.home : authPaths.testerHome);
   return user;
 }
 

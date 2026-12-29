@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useOffline } from "next/offline";
 import { Wifi, WifiOff } from "lucide-react";
@@ -9,7 +9,7 @@ export function ConnectivityIndicator() {
     <span
       role="status"
       aria-live="polite"
-      title={isOffline ? "Offline — changes will retry when connected" : "Connected to DevCrew"}
+      title={isOffline ? "Offline â€” changes will retry when connected" : "Connected to Task Management Center"}
       className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold transition-colors duration-300 md:inline-flex ${
         isOffline
           ? "border-amber-200 bg-amber-50 text-amber-800"
@@ -35,3 +35,4 @@ export function ConnectivityIndicator() {
     </span>
   );
 }
+

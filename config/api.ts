@@ -1,4 +1,4 @@
-const trimSlashes = (value: string) => value.replace(/^\/+|\/+$/g, "");
+﻿const trimSlashes = (value: string) => value.replace(/^\/+|\/+$/g, "");
 
 const buildPath = (...segments: Array<string | number | undefined>) =>
   `/${segments
@@ -8,7 +8,7 @@ const buildPath = (...segments: Array<string | number | undefined>) =>
     .join("/")}`;
 
 // Empty = same origin (the backend is this app). Only set it if you ever
-// split the backend out or call TestHub from another site.
+// split the backend out or call Task Management Center from another site.
 export const apiBaseUrl = process.env.NEXT_PUBLIC_API_BASE_URL ?? "";
 
 export const apiPrefix = {
@@ -129,3 +129,4 @@ export const url = (
   const s = qs.toString();
   return `${apiBaseUrl}${path}${s ? `?${s}` : ""}`;
 };
+

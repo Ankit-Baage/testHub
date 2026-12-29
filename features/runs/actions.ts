@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "../../lib/auth/session";
+import { requireTechLead, requireUser } from "../../lib/auth/session";
 import { pool } from "../../lib/db";
 import { recordActivity } from "../../lib/data/activity";
 import { createRun, requestRunCancel, getRunByIdAdmin } from "../../lib/data/runs";
@@ -14,8 +14,11 @@ function message(error: unknown): string {
   return error instanceof Error ? error.message : "The request could not be completed.";
 }
 
-async function assertProject(projectId: number) {
-  const result = await pool.query("SELECT id FROM projects WHERE id = $1 AND is_active = TRUE", [projectId]);
+async function assertProject(projectId: number, techLeadId: string) {
+  const result = await pool.query(
+    "SELECT id FROM projects WHERE id = $1 AND is_active = TRUE AND tech_lead_id = $2",
+    [projectId, techLeadId],
+  );
   if ((result.rowCount ?? 0) === 0) throw new ValidationError("Project not found.");
 }
 
@@ -29,13 +32,13 @@ async function assertModuleInProject(projectId: number, moduleId: number) {
 
 export async function createRunAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireTechLead();
     const projectId = parsePositiveId(formData.get("projectId"), "projectId");
     const moduleId = parseOptionalId(formData.get("moduleId"), "moduleId");
     const name = readText(formData, "name", { required: true, max: 120 });
     const commandLabel = readText(formData, "commandLabel", { required: true, max: 120 });
     const environmentName = readText(formData, "environmentName", { max: 120 });
-    await assertProject(projectId);
+    await assertProject(projectId, admin.id);
     if (moduleId) await assertModuleInProject(projectId, moduleId);
 
     const allowed = getAllowedRunCommands();
@@ -84,10 +87,14 @@ export async function createRunAction(_prev: ActionState, formData: FormData): P
 
 export async function cancelRunAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireUser();
     const runId = parsePositiveId(formData.get("runId"), "runId");
     const run = await getRunByIdAdmin(runId);
     if (!run) return actionFailure("Run not found.");
+    if (admin.role !== "tech_lead" && run.triggeredBy !== admin.id) {
+      return actionFailure("You can only cancel a run requested by you or your team.");
+    }
+    if (admin.role === "tech_lead") await assertProject(run.projectId, admin.id);
     const ok = await requestRunCancel(runId);
     if (!ok) return actionFailure("Run cannot be cancelled in its current state.");
 

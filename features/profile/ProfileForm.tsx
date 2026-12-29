@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useActionState, useEffect, useRef, useState } from "react";
 import {
@@ -118,7 +118,7 @@ export function ProfileForm({
       <div className="border-b border-line bg-gradient-to-r from-soft/80 via-surface to-surface px-6 py-5">
         <h2 className="text-base font-semibold tracking-tight text-ink">Profile details</h2>
         <p className="mt-0.5 text-sm text-muted">
-          Update your photo, full name, role title, and tenure shown across DevCrew.
+          Update your photo, full name, role title, and tenure shown across Task Management Center.
         </p>
       </div>
 
@@ -141,7 +141,7 @@ export function ProfileForm({
           }`}
         >
           <div className="relative shrink-0 self-start sm:self-center">
-            <Avatar src={previewUrl} name={initialName} size="xl" className="ring-4 ring-surface" />
+            <Avatar src={previewUrl} name={initialName} designation={initialDesignation || role} size="xl" className="ring-4 ring-surface" />
             <button
               type="button"
               onClick={() => fileInputRef.current?.click()}
@@ -328,3 +328,4 @@ export function ProfileForm({
     </form>
   );
 }
+

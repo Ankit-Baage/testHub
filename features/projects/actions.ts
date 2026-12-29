@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireAdmin } from "../../lib/auth/session";
+import { requireTechLead } from "../../lib/auth/session";
 import { pool } from "../../lib/db";
 import { recordActivity } from "../../lib/data/activity";
 import { getDefaultOrganizationId } from "../../lib/data/organization";
@@ -30,10 +30,10 @@ function message(error: unknown): string {
   return "The request could not be completed.";
 }
 
-async function requireProject(projectId: number) {
+async function requireProject(projectId: number, techLeadId: string) {
   const result = await pool.query(
-    "SELECT id FROM projects WHERE id = $1 AND is_active = TRUE",
-    [projectId],
+    "SELECT id FROM projects WHERE id = $1 AND is_active = TRUE AND tech_lead_id = $2",
+    [projectId, techLeadId],
   );
   return (result.rowCount ?? 0) > 0;
 }
@@ -43,7 +43,7 @@ export async function createProjectAction(
   formData: FormData,
 ): Promise<ActionState> {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireTechLead();
     const name = readText(formData, "name", { required: true, max: 120 });
     const code = readCode(formData, "code");
     const description = readText(formData, "description", { max: 2000 });
@@ -59,6 +59,7 @@ export async function createProjectAction(
       code,
       description,
       createdBy: admin.id,
+      techLeadId: Number(admin.id),
       sourceType: source.sourceType,
       sourceLocation: source.sourceLocation,
     });
@@ -85,8 +86,9 @@ export async function updateProjectAction(
   formData: FormData,
 ): Promise<ActionState> {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireTechLead();
     const projectId = parsePositiveId(formData.get("projectId"), "projectId");
+    if (!(await requireProject(projectId, admin.id))) return actionFailure("Project not found in your team.");
     const name = readText(formData, "name", { required: true, max: 120 });
     const code = readCode(formData, "code");
     const description = readText(formData, "description", { max: 2000 });
@@ -137,13 +139,13 @@ export async function createEnvironmentAction(
   formData: FormData,
 ): Promise<ActionState> {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireTechLead();
     const projectId = parsePositiveId(formData.get("projectId"), "projectId");
     const name = readText(formData, "name", { required: true, max: 120 });
     const code = readCode(formData, "code");
     const description = readText(formData, "description", { max: 2000 });
 
-    if (!(await requireProject(projectId))) return actionFailure("Project not found.");
+    if (!(await requireProject(projectId, admin.id))) return actionFailure("Project not found in your team.");
     const env = await createEnvironment({ projectId, name, code, description });
 
     await recordActivity(pool, {
@@ -166,13 +168,13 @@ export async function createModuleAction(
   formData: FormData,
 ): Promise<ActionState> {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireTechLead();
     const projectId = parsePositiveId(formData.get("projectId"), "projectId");
     const name = readText(formData, "name", { required: true, max: 120 });
     const code = readCode(formData, "code");
     const description = readText(formData, "description", { max: 2000 });
 
-    if (!(await requireProject(projectId))) return actionFailure("Project not found.");
+    if (!(await requireProject(projectId, admin.id))) return actionFailure("Project not found in your team.");
     const mod = await createModule({ projectId, name, code, description });
 
     await recordActivity(pool, {

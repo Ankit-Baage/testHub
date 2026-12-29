@@ -1,4 +1,4 @@
-import Link from "next/link";
+﻿import Link from "next/link";
 import { Suspense } from "react";
 import {
   ArrowRight,
@@ -19,7 +19,7 @@ import { ConnectivityFallback } from "../../../components/ui/ConnectivityFallbac
 import { isAdmin } from "../../../config/auth";
 import { requireUser } from "../../../lib/auth/session";
 
-export const metadata = { title: "How to Use — DevCrew" };
+export const metadata = { title: "How to Use â€” DevCrew" };
 
 type StepItem = {
   step: string;
@@ -55,8 +55,8 @@ async function GuideContent() {
   return (
     <main className="space-y-7">
       <PageHeader
-        title="How to use DevCrew"
-        description="Step-by-step playbook for Tech Leads and QA Testers covering every workflow—projects, manual testing, QA reports, local runs, and GitHub CI."
+        title="How to use Task Management Center"
+        description="Step-by-step playbook for Tech Leads and QA Testers covering every workflowâ€”projects, manual testing, QA reports, local runs, and GitHub CI."
         icon={BookOpen}
       />
 
@@ -83,23 +83,23 @@ async function GuideContent() {
               Tech Lead Responsibilities
             </p>
             <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-muted">
-              <li>• Add/manage testers in <strong>Team &amp; Members</strong> and control active access.</li>
-              <li>• Create <strong>Projects</strong>, modules, environments, and <strong>Quality Gates</strong>.</li>
-              <li>• Review submitted <strong>QA Reports</strong> (Approve or Request Changes).</li>
-              <li>• Configure <strong>CI Webhooks</strong> for GitHub Actions and local push runs.</li>
+              <li>â€¢ Add/manage testers in <strong>Team &amp; Members</strong> and control active access.</li>
+              <li>â€¢ Create <strong>Projects</strong>, modules, environments, and <strong>Quality Gates</strong>.</li>
+              <li>â€¢ Review submitted <strong>QA Reports</strong> (Approve or Request Changes).</li>
+              <li>â€¢ Configure <strong>CI Webhooks</strong> for GitHub Actions and local push runs.</li>
             </ul>
           </div>
 
           <div className="rounded-2xl border border-line bg-surface-2/70 p-4">
             <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-              <ClipboardCheck className="h-4 w-4 text-accent" aria-hidden="true" />
+              <ClipboardCheck className="h-4 w-4 text-warning" aria-hidden="true" />
               QA Tester Responsibilities
             </p>
             <ul className="mt-2 space-y-1.5 text-xs leading-relaxed text-muted">
-              <li>• Check <strong>My Dashboard</strong> for assigned projects, modules, and pending work.</li>
-              <li>• Author and execute <strong>Test Cases</strong> with real evidence (screenshots/logs).</li>
-              <li>• Submit <strong>QA Reports</strong> summarizing release readiness for Tech Lead review.</li>
-              <li>• Run local project tests via CLI and push pass/fail results without uploading folders.</li>
+              <li>â€¢ Check <strong>My Dashboard</strong> for assigned projects, modules, and pending work.</li>
+              <li>â€¢ Author and execute <strong>Test Cases</strong> with real evidence (screenshots/logs).</li>
+              <li>â€¢ Submit <strong>QA Reports</strong> summarizing release readiness for Tech Lead review.</li>
+              <li>â€¢ Run local project tests via CLI and push pass/fail results without uploading folders.</li>
             </ul>
           </div>
         </div>
@@ -141,7 +141,7 @@ async function GuideContent() {
               step: "1",
               title: "Add your testers in Team & Members",
               detail:
-                "Open Team & Members (/team), enter each tester's name, email, and designation. Note: 'Active' in the team card means their account is enabled in the organization—check 'Last login' to see when they actually signed in.",
+                "Open Team & Members (/team), enter each tester's name, email, and designation. Note: 'Active' in the team card means their account is enabled in the organizationâ€”check 'Last login' to see when they actually signed in.",
             },
             {
               step: "2",
@@ -205,7 +205,7 @@ async function GuideContent() {
               step: "3",
               title: "Attach Screenshots or Logs as Evidence",
               detail:
-                "Upload PNG, JPEG, WebP, GIF, TXT, CSV, JSON, or PDF evidence directly on the execution. Files are stored securely in private cloud storage—never public.",
+                "Upload PNG, JPEG, WebP, GIF, TXT, CSV, JSON, or PDF evidence directly on the execution. Files are stored securely in private cloud storageâ€”never public.",
             },
             {
               step: "4",
@@ -263,7 +263,7 @@ async function GuideContent() {
               step: "3",
               title: "Revision history is preserved",
               detail:
-                "If changes are requested, the tester updates the report and resubmits—previous versions and comments stay tracked for auditability.",
+                "If changes are requested, the tester updates the report and resubmitsâ€”previous versions and comments stay tracked for auditability.",
             },
           ]}
         />
@@ -281,7 +281,7 @@ async function GuideContent() {
                 4. Automated Runs: Local Projects &amp; GitHub Repositories
               </h2>
               <p className="text-xs text-muted">
-                Test both local laptop codebases and GitHub repos without ever storing source folders in DevCrew.
+                Test both local laptop codebases and GitHub repos without ever storing source folders in Task Management Center.
               </p>
             </div>
           </div>
@@ -313,13 +313,13 @@ async function GuideContent() {
               </code>
             </div>
             <p className="mt-2 text-xs text-muted">
-              Only the pass/fail result and run name are sent to DevCrew—your project folder stays on your laptop.
+              Only the pass/fail result and run name are sent to Task Management Centerâ€”your project folder stays on your laptop.
             </p>
           </div>
 
           <div className="rounded-2xl border border-line bg-surface-2/70 p-4">
             <p className="flex items-center gap-2 text-sm font-semibold text-ink">
-              <Webhook className="h-4 w-4 text-accent" aria-hidden="true" />
+              <Webhook className="h-4 w-4 text-warning" aria-hidden="true" />
               Option B: Testing via GitHub Repository
             </p>
             <ol className="mt-2.5 space-y-2 text-xs leading-relaxed text-muted">
@@ -408,3 +408,4 @@ export default function GuidePage() {
     </Suspense>
   );
 }
+

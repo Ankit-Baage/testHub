@@ -1,7 +1,8 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { requireUser, requireAdmin } from "../../lib/auth/session";
+import { requireUser, requireTechLead } from "../../lib/auth/session";
+import { isAdmin } from "../../config/auth";
 import { canAccessModule } from "../../lib/data/access";
 import { pool } from "../../lib/db";
 import { recordActivity } from "../../lib/data/activity";
@@ -66,6 +67,7 @@ async function assertModuleInProject(projectId: number, moduleId: number) {
 export async function createTestCaseAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
     const user = await requireUser();
+    if (isAdmin(user.role)) return actionFailure("Admin access is read-only for test work.");
     const projectId = parsePositiveId(formData.get("projectId"), "projectId");
     const moduleId = parsePositiveId(formData.get("moduleId"), "moduleId");
     const title = readText(formData, "title", { required: true, max: 200 });
@@ -107,6 +109,7 @@ export async function createTestCaseAction(_prev: ActionState, formData: FormDat
 export async function updateTestCaseAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
     const user = await requireUser();
+    if (isAdmin(user.role)) return actionFailure("Admin access is read-only for test work.");
     const caseId = parsePositiveId(formData.get("caseId"), "caseId");
     const projectId = parsePositiveId(formData.get("projectId"), "projectId");
     const moduleId = parsePositiveId(formData.get("moduleId"), "moduleId");
@@ -153,7 +156,7 @@ export async function updateTestCaseAction(_prev: ActionState, formData: FormDat
 
 export async function setTestCasePublishedAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
-    const admin = await requireAdmin();
+    const admin = await requireTechLead();
     const caseId = parsePositiveId(formData.get("caseId"), "caseId");
     const published = String(formData.get("published") ?? "") === "true";
     const testCase = await getTestCaseById(admin, caseId);
@@ -178,6 +181,7 @@ export async function setTestCasePublishedAction(_prev: ActionState, formData: F
 export async function saveManualExecutionAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   try {
     const user = await requireUser();
+    if (isAdmin(user.role)) return actionFailure("Admin access is read-only for test work.");
     const caseId = parsePositiveId(formData.get("caseId"), "caseId");
     const executionIdRaw = String(formData.get("executionId") ?? "").trim();
     const executionId = executionIdRaw ? parsePositiveId(executionIdRaw, "executionId") : null;

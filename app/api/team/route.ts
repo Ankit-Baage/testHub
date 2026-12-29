@@ -1,15 +1,16 @@
 import { NextResponse } from "next/server";
 import { requireApiAdmin } from "../../../lib/auth/api";
-import { listTesters, createTester } from "../../../lib/data/team";
+import { listAllUsers, createTeamMember } from "../../../lib/data/team";
 import { recordActivity } from "../../../lib/data/activity";
 import { pool } from "../../../lib/db";
 import { parseText } from "../projects/_validation";
+import { parsePositiveId } from "../../../lib/validation";
 
 export async function GET() {
   const result = await requireApiAdmin();
   if (result.error) return result.error;
-  const testers = await listTesters();
-  return NextResponse.json({ testers });
+  const users = await listAllUsers();
+  return NextResponse.json({ users });
 }
 
 export async function POST(request: Request) {
@@ -24,7 +25,13 @@ export async function POST(request: Request) {
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       return NextResponse.json({ error: "Email is invalid." }, { status: 400 });
     }
-    const user = await createTester({ email, name });
+    const allowedRoles = ["tech_lead", "frontend_engineer", "backend_engineer", "tester", "designer"] as const;
+    const role = input.role === undefined ? "tester" : String(input.role);
+    if (!allowedRoles.some((candidate) => candidate === role)) {
+      return NextResponse.json({ error: "Role is invalid." }, { status: 400 });
+    }
+    const teamLeadId = input.teamLeadId ? parsePositiveId(input.teamLeadId, "teamLeadId") : null;
+    const user = await createTeamMember({ email, name, role: role as (typeof allowedRoles)[number], teamLeadId });
     await recordActivity(pool, { actorId: result.user.id, entityType: "user", entityId: Number(user.id), action: "user.created", details: { email: user.email, role: user.role, source: "api" } });
     return NextResponse.json({ user }, { status: 201 });
   } catch (error) {

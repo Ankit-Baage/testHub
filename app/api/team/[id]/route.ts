@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { requireApiUser } from "../../../../lib/auth/api";
-import { isAdmin } from "../../../../config/auth";
+import { isAdmin, isTechLead } from "../../../../config/auth";
 import { getUserById } from "../../../../lib/data/team";
 import { listProjectAssignmentsForUser, listModuleAssignmentsForUser } from "../../../../lib/data/assignments";
 
@@ -14,12 +14,12 @@ export async function GET(_request: Request, ctx: Ctx) {
   const userId = parseIdParam(id);
   if (!userId) return NextResponse.json({ error: "Not found." }, { status: 404 });
 
-  if (!isAdmin(result.user.role) && result.user.id !== String(userId)) {
-    return NextResponse.json({ error: "Not found." }, { status: 404 });
-  }
-
   const member = await getUserById(userId);
   if (!member) return NextResponse.json({ error: "Not found." }, { status: 404 });
+  const isOwnTeamMember = isTechLead(result.user.role) && member.teamLeadId === result.user.id;
+  if (!isAdmin(result.user.role) && result.user.id !== String(userId) && !isOwnTeamMember) {
+    return NextResponse.json({ error: "Not found." }, { status: 404 });
+  }
 
   const [projectAssignments, moduleAssignments] = await Promise.all([
     listProjectAssignmentsForUser(userId),

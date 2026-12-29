@@ -1,4 +1,4 @@
-"use client";
+﻿"use client";
 
 import { useActionState, useState, useTransition } from "react";
 import {
@@ -154,7 +154,7 @@ export function RepoRunForm({ localRootsEnabled = false }: { localRootsEnabled?:
         <div>
           <h2 className="text-base font-semibold text-ink">Run tests</h2>
           <p className="mt-1 text-sm text-muted">
-            Run the DevCrew minimum gate and the project’s own tests from a trusted Git URL or an allowed local folder.
+            Run the Task Management Center minimum gate and the projectâ€™s own tests from a trusted Git URL or an allowed local folder.
           </p>
         </div>
         <span className="ui-badge ui-badge-info">Trusted sources</span>
@@ -394,8 +394,9 @@ function SubmitRow({ canStart, pending, message }: { canStart: boolean; pending:
           {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}
           {pending ? "Starting..." : "Start test"}
         </button>
-        <p className="text-xs text-muted">You’ll be redirected to the live run page.</p>
+        <p className="text-xs text-muted">Youâ€™ll be redirected to the live run page.</p>
       </div>
     </>
   );
 }
+

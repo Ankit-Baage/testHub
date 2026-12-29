@@ -1,9 +1,9 @@
-"use server";
+﻿"use server";
 
 import { cookies, headers } from "next/headers";
 import { AuthError } from "next-auth";
 import { redirect } from "next/navigation";
-import { authCookies, authPaths, authSession, isAdmin } from "../../config/auth";
+import { authCookies, authPaths, authSession, isAdmin, isTechLead } from "../../config/auth";
 import { signIn, signOut } from "../../auth";
 import { findActiveUserByEmail } from "../../lib/auth/users";
 import {
@@ -32,7 +32,11 @@ export async function login(formData: FormData) {
 
   // The role is only used to choose a landing page after a successful sign-in.
   const user = await findActiveUserByEmail(email);
-  const destination = user && isAdmin(user.role) ? authPaths.home : authPaths.testerHome;
+  const destination = user && isAdmin(user.role)
+    ? authPaths.home
+    : user && isTechLead(user.role)
+      ? authPaths.leadHome
+      : authPaths.testerHome;
 
   try {
     await signIn("credentials", { email, password, redirectTo: destination });
@@ -77,7 +81,11 @@ export async function loginWithStateAction(
   let destination: string = authPaths.testerHome;
   try {
     const user = await findActiveUserByEmail(email);
-    destination = user && isAdmin(user.role) ? authPaths.home : authPaths.testerHome;
+    destination = user && isAdmin(user.role)
+      ? authPaths.home
+      : user && isTechLead(user.role)
+        ? authPaths.leadHome
+        : authPaths.testerHome;
   } catch {
     return {
       ok: false,
@@ -212,7 +220,7 @@ export async function requestPasswordResetAction(
       // Local-first delivery hook: print the single-use reset link in the server
       // terminal in non-production environments until SMTP is configured.
       if (process.env.NODE_ENV !== "production") {
-        console.info(`[DevCrew password reset] ${user.email}: ${resetUrl}`);
+        console.info(`[Task Management Center password reset] ${user.email}: ${resetUrl}`);
       }
     }
   } catch (error) {
@@ -270,3 +278,4 @@ export async function resetPasswordAction(
 
   redirect("/login?reset=1");
 }
+

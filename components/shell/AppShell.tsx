@@ -1,15 +1,14 @@
-"use client";
+﻿"use client";
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
-import { Menu, Plus, X } from "lucide-react";
+import { Menu, X } from "lucide-react";
 import { DevCrewMark } from "../brand/DevCrewMark";
 import { DevCrewWordmark } from "../brand/DevCrewWordmark";
-import { ConnectivityIndicator } from "./ConnectivityIndicator";
 
 const ROUTE_TITLES: [string, string][] = [
-  ["/dashboard", "Tech Lead Dashboard"],
+  ["/dashboard", "Admin Dashboard"],
   ["/my-dashboard", "My Dashboard"],
   ["/projects", "Projects"],
   ["/test-cases", "Test Cases"],
@@ -82,20 +81,18 @@ export function AppShell({
       {/* Desktop persistent left sidebar (lg+) */}
       <aside
         aria-label="Sidebar navigation"
-        className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[268px] lg:shrink-0 lg:flex-col lg:border-r lg:border-line lg:bg-surface/95 lg:backdrop-blur"
+        className="hidden lg:sticky lg:top-0 lg:flex lg:h-screen lg:w-[268px] lg:shrink-0 lg:flex-col lg:border-r lg:border-white/10 lg:bg-gradient-to-b lg:from-brand-navy-deep lg:via-brand-navy lg:to-brand-night"
       >
-        <div className="flex h-16 shrink-0 items-center justify-between border-b border-line px-5">
+        <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-5">
           <Link
             href="/"
             className="flex items-center gap-3 no-underline"
-            aria-label="DevCrew home"
+            aria-label="Task Management Center home"
           >
-            <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-brand to-accent text-white shadow-md shadow-brand/25">
-              <DevCrewMark className="h-6 w-6 text-white" />
-            </span>
+            <DevCrewMark className="h-9 w-9 shadow-md shadow-brand/20" alt="" />
             <div className="min-w-0 leading-tight">
               <DevCrewWordmark className="block text-sm tracking-tight text-ink" />
-              <span className="block text-[10px] font-medium text-muted">
+              <span className="block text-[10px] font-medium text-white/65">
                 Tech Team Workspace
               </span>
             </div>
@@ -126,19 +123,17 @@ export function AppShell({
             className="animate-fade-in fixed inset-0 bg-ink/40 backdrop-blur-xs transition-opacity"
             onClick={() => setMobileOpen(false)}
           />
-          <aside className="animate-slide-in-left relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-line bg-surface shadow-2xl">
-            <div className="flex h-16 shrink-0 items-center justify-between border-b border-line px-5">
+          <aside className="animate-slide-in-left relative z-10 flex h-full w-72 max-w-[85vw] flex-col border-r border-white/10 bg-gradient-to-b from-brand-navy-deep via-brand-navy to-brand-night shadow-2xl">
+            <div className="flex h-16 shrink-0 items-center justify-between border-b border-white/10 px-5">
               <Link
                 href="/"
                 className="flex items-center gap-3 no-underline"
                 onClick={() => setMobileOpen(false)}
               >
-                <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-brand to-accent text-white shadow-md shadow-brand/25">
-                  <DevCrewMark className="h-6 w-6 text-white" />
-                </span>
+                <DevCrewMark className="h-9 w-9 shadow-md shadow-brand/20" alt="" />
                 <div className="leading-tight">
                   <DevCrewWordmark className="block text-sm tracking-tight text-ink" />
-                  <span className="block text-[10px] font-medium text-muted">
+                  <span className="block text-[10px] font-medium text-white/65">
                     Tech Team Workspace
                   </span>
                 </div>
@@ -147,7 +142,7 @@ export function AppShell({
                 type="button"
                 onClick={() => setMobileOpen(false)}
                 aria-label="Close navigation menu"
-                className="grid h-9 w-9 place-items-center rounded-xl border border-line text-muted transition hover:bg-soft hover:text-ink"
+                className="grid h-9 w-9 place-items-center rounded-xl border border-white/15 text-white/70 transition hover:bg-white/10 hover:text-white"
               >
                 <X className="h-4 w-4" aria-hidden="true" />
               </button>
@@ -186,9 +181,7 @@ export function AppShell({
             </button>
 
             <div className="flex items-center gap-2 lg:hidden">
-              <span className="grid h-7 w-7 place-items-center rounded-lg bg-gradient-to-br from-brand to-accent text-white">
-                <DevCrewMark className="h-5 w-5 text-white" />
-              </span>
+              <DevCrewMark className="h-7 w-7" alt="Task Management Center" />
             </div>
 
             <div className="min-w-0">
@@ -203,14 +196,6 @@ export function AppShell({
           </div>
 
           <div className="flex shrink-0 items-center gap-2.5 sm:gap-3">
-            <ConnectivityIndicator />
-            <Link
-              href="/reports/new"
-              className="ui-btn-secondary hidden px-3 py-1.5 text-xs sm:inline-flex"
-            >
-              <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-              New report
-            </Link>
             {topbarUser}
           </div>
         </header>
@@ -222,3 +207,4 @@ export function AppShell({
     </div>
   );
 }
+

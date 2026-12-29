@@ -1,9 +1,9 @@
-import type { MetadataRoute } from "next";
+﻿import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "DevCrew — Team Workspace",
-    short_name: "DevCrew",
+    name: "DevCrew â€” Team Workspace",
+    short_name: "Task Management Center",
     description: "A shared workspace for assigning and tracking work across technical teams.",
     start_url: "/",
     display: "standalone",
@@ -11,11 +11,12 @@ export default function manifest(): MetadataRoute.Manifest {
     theme_color: "#4f46e5",
     icons: [
       {
-        src: "/icon.svg",
-        sizes: "any",
-        type: "image/svg+xml",
+        src: "/logo__login.png",
+        sizes: "44x44",
+        type: "image/png",
         purpose: "any",
       },
     ],
   };
 }
+

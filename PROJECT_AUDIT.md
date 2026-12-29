@@ -1,4 +1,4 @@
-# Test Hub — Phase 0 Project Audit
+﻿# Test Hub â€” Phase 0 Project Audit
 
 **Date:** 2026-12-17
 **Scope:** Read-only inspection of `E:\office__project\testhub`. No application code, configuration, or database data was changed.
@@ -22,7 +22,7 @@ The vision document specifies a NestJS + Prisma + Redis/BullMQ backend with a se
 | --- | --- | --- |
 | Framework | Next.js `16.5.3`, App Router | Uses Turbopack; `cacheComponents: true`, `partialPrefetching: true`, `experimental.agentFeedback: true` |
 | UI runtime | React `19.3.1`, React DOM `19.3.1` | Compatible with Next 16 |
-| Language | TypeScript `^5`, `strict: true` | Path alias `@/*` → project root |
+| Language | TypeScript `^5`, `strict: true` | Path alias `@/*` â†’ project root |
 | Styling | Tailwind CSS `4.3.3` + `@tailwindcss/turbopack` `4.3.3` | Default starter CSS only; no design system |
 | Auth | `next-auth@5.0.0-beta.32` | Credentials provider, JWT sessions, custom `role` claim |
 | Database client | `pg@^8.23.1` with `@types/pg` | Direct SQL, global pool singleton |
@@ -57,26 +57,26 @@ Git has exactly one commit (`Initial commit from Create Next App`). All meaningf
 
 ### Empty / placeholder files
 
-- `app/(app)/dashboard/page.tsx` — **0 bytes**
-- `features/auth/actions.ts` — **0 bytes**
-- `features/auth/LoginForm.tsx` — **0 bytes**
-- `lib/api.ts` — **0 bytes**
-- `proxy.ts` — **0 bytes**
-- `components/ui/` — empty directory
-- `db/schema.sql` — is actually an **empty directory**, not a SQL file
+- `app/(app)/dashboard/page.tsx` â€” **0 bytes**
+- `features/auth/actions.ts` â€” **0 bytes**
+- `features/auth/LoginForm.tsx` â€” **0 bytes**
+- `lib/api.ts` â€” **0 bytes**
+- `proxy.ts` â€” **0 bytes**
+- `components/ui/` â€” empty directory
+- `db/schema.sql` â€” is actually an **empty directory**, not a SQL file
 
 ### Legacy / inconsistent files
 
-- `app/login/page.tsx` — working email-only login form, but text says `you@moviegarage.com`; redirects to `/`.
-- `app/(auth)/login/page.tsx` — imports a module that does not exist; metadata says **"Sign In — MobiGarage Admin"**.
-- `features/auth/auth-api.ts` — calls `internalApiPaths.auth.login` and imports `api` from the empty `lib/api.ts`; neither exists. This appears to be copied from the earlier MobiGarage project.
-- `README.md` — untouched create-next-app template; no Test Hub documentation.
+- `app/login/page.tsx` â€” working email-only login form, but text says `you@moviegarage.com`; redirects to `/`.
+- `app/(auth)/login/page.tsx` â€” imports a module that does not exist; metadata says **"Sign In â€” MobiGarage Admin"**.
+- `features/auth/auth-api.ts` â€” calls `internalApiPaths.auth.login` and imports `api` from the empty `lib/api.ts`; neither exists. This appears to be copied from the earlier MobiGarage project.
+- `README.md` â€” untouched create-next-app template; no Test Hub documentation.
 
 ---
 
 ## 4. Verified failures
 
-### 4.1 Production build (`npm run build`) — FAILS
+### 4.1 Production build (`npm run build`) â€” FAILS
 
 ```
 Error: You cannot have two parallel pages that resolve to the same path.
@@ -90,7 +90,7 @@ Error: Proxy is missing expected function export name
 Error: Module not found: Can't resolve '@/features/auth/login-page'
 ```
 
-### 4.2 TypeScript (`tsc --noEmit`) — FAILS
+### 4.2 TypeScript (`tsc --noEmit`) â€” FAILS
 
 ```
 .next/dev/types/validator.ts(58,39): error TS2306: app/(app)/dashboard/page.tsx is not a module
@@ -106,7 +106,7 @@ features/auth/auth-api.ts(2,10): error TS2305: Module '"@/config/api"' has no ex
 
 ## 5. Local infrastructure and database state
 
-- `.env.local` exists (git-ignored) and defines `DATABASE_URL` and `AUTH_SECRET`. It contains the DB connection string in plaintext — acceptable for local dev because the file is ignored, but the shared tester password must never be added here in plaintext.
+- `.env.local` exists (git-ignored) and defines `DATABASE_URL` and `AUTH_SECRET`. It contains the DB connection string in plaintext â€” acceptable for local dev because the file is ignored, but the shared tester password must never be added here in plaintext.
 - PostgreSQL **19.0 on Windows** is running on `localhost:5432`; database name is `mobigarage_test`.
 - Redis is **not** running (port 6379 refused). `docker`, `psql`, and `redis-server` were not found on `PATH` (Docker Desktop may not be installed or not exposed to this shell).
 - No `docker-compose.yml`, no `.env.example`, no Prisma schema, no migration files.
@@ -125,7 +125,7 @@ features/auth/auth-api.ts(2,10): error TS2305: Module '"@/config/api"' has no ex
 
 Indexes exist on `test_runs(project_id)`, `test_results(run_id)`, `test_results(run_id, status)`, and `users(email)`; foreign keys cascade appropriately. However:
 
-- `users` has **no password column** — consistent with email-only dev login, incompatible with the required shared hashed password.
+- `users` has **no password column** â€” consistent with email-only dev login, incompatible with the required shared hashed password.
 - `test_results` is coupled to `test_runs` and cannot represent manual test executions submitted by a tester.
 - There is no notion of modules as entities, assignments, test cases, suites, reports, report versions/reviews, artifacts, or organizations.
 - `projects.repo_url` / `default_branch` reflect an earlier CI-driven automated-test runner.
@@ -140,7 +140,7 @@ Indexes exist on `test_runs(project_id)`, `test_results(run_id)`, `test_results(
 - **Risk:** Guards exist only in server components/pages; there is no proxy-based route protection (the `proxy.ts` file is empty), and no backend API authorization.
 
 ### Assignments and work attribution
-- **Missing entirely.** No project member, module, project assignment, or test assignment entities. No way to assign a project or specific modules to a tester, track who assigned what, due dates, or assignment status (Not Started → Approved / Changes Requested).
+- **Missing entirely.** No project member, module, project assignment, or test assignment entities. No way to assign a project or specific modules to a tester, track who assigned what, due dates, or assignment status (Not Started â†’ Approved / Changes Requested).
 - Consequence: the admin's "who tested what" view and the tester's "my work" view cannot be produced today.
 
 ### Test case and test result model
@@ -154,13 +154,13 @@ Indexes exist on `test_runs(project_id)`, `test_results(run_id)`, `test_results(
 
 ### Reports and admin review
 - **Missing entirely.** No `TestReport`, version history, `ReportReview`, review comments, approvals, change requests, filters, or centralized team activity view.
-- **Critical:** requirement says a report is a consolidated account of work with author identity — nothing currently persists this.
+- **Critical:** requirement says a report is a consolidated account of work with author identity â€” nothing currently persists this.
 
 ### Security
 - **Present:** role claim in JWT, active-user check at login, git-ignored env file.
 - **Missing / non-compliant:**
   - No password at all; login is email-only and disabled in production.
-  - Requirement: shared tester password stored as a secure hash, configured via protected backend config — not implemented.
+  - Requirement: shared tester password stored as a secure hash, configured via protected backend config â€” not implemented.
   - No rate limiting / login attempt restriction.
   - No prevention of self-registration as admin (there is no registration flow today, which is good, but must be preserved).
   - No backend-enforced resource ownership; testers could read any project ID if endpoints were added naively.
@@ -209,11 +209,11 @@ Execution engine (Phase 5) is deliberately after reports foundations so results 
 
 ## 9. Essential questions requiring your decision
 
-These were the blockers before implementation. **Resolved 2026-12-17:** (1) Next.js-first monolith, (2) env-provided shared password as a salted hash with a separate admin password and email login, (3) fresh `testhub` database. Question 4 (`member` → `tester`) was applied in Phase 2. You approved starting Phase 1 and Phase 2, both of which are now complete (see §§11–12); Phase 3 awaits your approval.
+These were the blockers before implementation. **Resolved 2026-12-17:** (1) Next.js-first monolith, (2) env-provided shared password as a salted hash with a separate admin password and email login, (3) fresh `testhub` database. Question 4 (`member` â†’ `tester`) was applied in Phase 2. You approved starting Phase 1 and Phase 2, both of which are now complete (see Â§Â§11â€“12); Phase 3 awaits your approval.
 
-1. **Backend topology.** Should we (a) keep a single Next.js 16 full-stack app for the MVP and add the separate NestJS API + worker only when the execution engine needs it — **recommended** for a team of 5–6 and lowest cost/complexity — or (b) introduce NestJS + Prisma + worker now, exactly as the vision stack describes?
+1. **Backend topology.** Should we (a) keep a single Next.js 16 full-stack app for the MVP and add the separate NestJS API + worker only when the execution engine needs it â€” **recommended** for a team of 5â€“6 and lowest cost/complexity â€” or (b) introduce NestJS + Prisma + worker now, exactly as the vision stack describes?
 2. **Initial shared password.** How should the temporary shared tester password be configured? Recommended: a server-side env variable (e.g. `TESTHUB_SHARED_PASSWORD`) plus a required env-provided hash/salt, stored as a salted hash (Argon2id or bcrypt) and never in source or frontend code. Please confirm whether the admin account should have a **separate** password (recommended) and whether user identification should be **email**, **username**, or both.
-3. **Database strategy.** Create a new local `testhub` database with additive Prisma/SQL migrations and leave `mobigarage_test` untouched — **recommended** — or migrate the existing database in place?
+3. **Database strategy.** Create a new local `testhub` database with additive Prisma/SQL migrations and leave `mobigarage_test` untouched â€” **recommended** â€” or migrate the existing database in place?
 4. **Role naming.** Confirm we should rename the existing `member` role to `tester` everywhere (DB values, session types, guards). If any existing external system depends on `member`, tell me before we change it.
 
 ---
@@ -234,32 +234,32 @@ No files were edited, no database rows were inserted/updated/deleted, and no dep
 
 ---
 
-## 11. Post-audit update — Phase 1 complete (2026-12-17)
+## 11. Post-audit update â€” Phase 1 complete (2026-12-17)
 
 The audit findings above remain a snapshot of the starting state. After approval:
-- The three build blockers and all TypeScript errors listed in §4 were resolved.
+- The three build blockers and all TypeScript errors listed in Â§4 were resolved.
 - A fresh `testhub` database was created; the legacy `mobigarage_test` database was left intact.
 - Stale MobiGarage files and branding were removed, `.env.example` and migrations were added, and `README.md` was replaced with real setup/verification instructions.
 - `AUTH_TRUST_HOST=true` was added to local env config after a runtime test showed Auth.js rejecting a non-default local port.
 - `npm run build`, `npm run typecheck`, and `npm run lint` now pass; `/api/db-check` reports `ok:true` against `testhub`.
-- Full change list and verification evidence are in `IMPLEMENTATION_PLAN.md` §3.
+- Full change list and verification evidence are in `IMPLEMENTATION_PLAN.md` Â§3.
 
 ---
 
-## 12. Post-audit update — Phase 2 complete (2026-12-17)
+## 12. Post-audit update â€” Phase 2 complete (2026-12-17)
 
-The original audit's authentication gaps in §6 are now resolved:
+The original audit's authentication gaps in Â§6 are now resolved:
 - Credentials login uses email, a shared tester bcrypt hash, and a separate admin bcrypt hash supplied through protected server environment variables. Plaintext passwords are generated only locally and never committed.
 - Sign-in has per-IP and per-identifier rate limiting, generic failure messages, an active-user check, and `last_login_at` tracking.
 - Roles are `admin` and `tester` throughout the app; JWT/session include stable user claims. Login redirects by role: `/dashboard` for admin, `/my-dashboard` for tester.
 - Admin-only dashboard and tester workspace are enforced server-side. Backend authorization helpers now exist; project/module ownership checks remain intentionally deferred until those entities are introduced in Phase 3.
 - Added `users.password_hash` migration, setup/hash scripts, documentation, and 5 passing tests.
 
-Verification: `npm run build`, `npm run typecheck`, `npm run lint`, `npm test` (5/5) passed; `npm audit --omit=dev` reported 0 production vulnerabilities. Runtime cookie-based smoke tests confirmed correct role sessions, admin dashboard access, and tester redirect away from admin content. Details are in `IMPLEMENTATION_PLAN.md` §4.
+Verification: `npm run build`, `npm run typecheck`, `npm run lint`, `npm test` (5/5) passed; `npm audit --omit=dev` reported 0 production vulnerabilities. Runtime cookie-based smoke tests confirmed correct role sessions, admin dashboard access, and tester redirect away from admin content. Details are in `IMPLEMENTATION_PLAN.md` Â§4.
 
 ---
 
-## 13. Post-audit update — Phase 3 complete (2026-12-18)
+## 13. Post-audit update â€” Phase 3 complete (2026-12-18)
 
 The original audit's core data-model and authorization gaps for projects/team/assignments are now addressed at a minimal MVP level:
 - Fresh `testhub` schema now includes organizations, organization memberships, projects, environments, modules, project assignments, module-level test assignments, and an activity log (additive migration only).
@@ -267,11 +267,11 @@ The original audit's core data-model and authorization gaps for projects/team/as
 - Tester access is scoped server-side by active assignments. Unassigned project/module records are not returned by scoped data queries; API routes return 404/401/403 as appropriate.
 - Management actions write audit log records.
 
-Remaining gaps (intentional, next phases): no test cases/executions/results, no evidence uploads, no execution workers, no report submission/review workflow, no real trend analytics (and none are faked). Details are in `IMPLEMENTATION_PLAN.md` §5.
+Remaining gaps (intentional, next phases): no test cases/executions/results, no evidence uploads, no execution workers, no report submission/review workflow, no real trend analytics (and none are faked). Details are in `IMPLEMENTATION_PLAN.md` Â§5.
 
 ---
 
-## 14. Post-audit update — Phase 4 complete (2026-12-18)
+## 14. Post-audit update â€” Phase 4 complete (2026-12-18)
 
 Phase 4 addressed the next MVP gap (test management) without adding fake execution data:
 - Added schema foundations for test suites/cases/steps/tags, manual executions, artifacts, and future automated run/result/attempt storage (additive migration only; automated tables remain unused).
@@ -282,7 +282,7 @@ Phase 4 addressed the next MVP gap (test management) without adding fake executi
 
 ---
 
-## 15. Post-audit update — Phase 5 foundation (2026-12-18)
+## 15. Post-audit update â€” Phase 5 foundation (2026-12-18)
 
 Phase 5 foundation addressed the execution architecture gap with a minimal real queue/worker model:
 - Added local Docker Compose services for PostgreSQL and Redis.
@@ -295,7 +295,7 @@ Not yet complete (next steps): runtime-proven Docker/Redis end-to-end run in thi
 
 ---
 
-## 16. Post-audit update — Phase 6 (2026-12-18)
+## 16. Post-audit update â€” Phase 6 (2026-12-18)
 
 Phase 6 added the report workflow on top of real execution records:
 - Added versioned report tables (	est_reports, 	est_report_versions, linked execution/run snapshot tables, reviews, comments).
@@ -308,7 +308,7 @@ Remaining gaps: normalized automated result/attempt ingestion, live run updates,
 
 ---
 
-## 17. Post-audit update — Phase 7A (2026-12-18)
+## 17. Post-audit update â€” Phase 7A (2026-12-18)
 
 Phase 7A added a read-only analytics/visibility layer:
 - lib/data/analytics.ts computes scoped aggregates from real records (projects/modules/test cases/manual executions/runs/reports).
@@ -319,7 +319,7 @@ Remaining Phase 7 candidates: regression tracking, quality gates, scheduled runs
 
 ---
 
-## 18. Post-audit update — Phase 7B (2026-12-18)
+## 18. Post-audit update â€” Phase 7B (2026-12-18)
 
 Phase 7B added basic regression/quality signals (read-only, real records only):
 - lib/data/quality.ts computes scoped signals: latest final manual execution per visible test case, failed/blocked manual executions, failed/cancelled runs, and reports needing attention.
@@ -330,7 +330,7 @@ Remaining Phase 7 candidates (need scope/approval): quality gates/policies, sche
 
 ---
 
-## 19. Post-audit update — Phase 7C (2026-12-19)
+## 19. Post-audit update â€” Phase 7C (2026-12-19)
 
 Phase 7C added admin-managed quality gate policies evaluated from real records:
 - Added migration db/migrations/007_quality_gates.sql (quality_gate_policies).
@@ -342,7 +342,7 @@ Remaining Phase 7 candidates: trend charts, scheduled runs, CI/webhooks, and AI-
 
 ---
 
-## 20. Post-audit update — Phase 7D (2026-12-19)
+## 20. Post-audit update â€” Phase 7D (2026-12-19)
 
 Phase 7D added read-only trend charts from real records:
 - lib/data/trends.ts aggregates daily UTC buckets for manual executions (own records for testers), automated runs (assignment-scoped for testers), and reports (author-scoped for testers), with 7/30/90-day ranges and a project filter validated against project access.
@@ -371,7 +371,7 @@ Phase 7F added inbound-only CI webhooks:
 - Removed the explicit `runtime = "nodejs"` export from the CI route because it conflicts with the project's enabled Cache Components; Node.js remains the default runtime.
 - Verification passed: `npm run db:setup`, `npm run typecheck`, `npm run lint`, `npm test` (84/84), and `npm run build`. No live CI provider was exercised.
 
-All approved Phase 7 slices (7A–7G) are now implemented.
+All approved Phase 7 slices (7Aâ€“7G) are now implemented.
 
 ## 23. Post-audit update - Phase 7G (2026-12-19)
 
@@ -385,7 +385,7 @@ Phase 7G added local-only AI-assisted drafting with mandatory human approval:
 
 Remaining non-Phase-7 gaps are unchanged: runtime-proven Redis/worker execution, Socket.IO live updates, Playwright trace/video auto-ingestion, and production hardening.
 
-## 24. Post-audit update — Minimum website gate (2026-12-20)
+## 24. Post-audit update â€” Minimum website gate (2026-12-20)
 
 Added a local-first minimum website baseline:
 - Playwright specs under `tests/e2e/` cover smoke (public pages load with expected UI and no console/page errors), internal link/asset integrity, axe WCAG A/AA serious/critical violations, and baseline security headers.
@@ -393,18 +393,18 @@ Added a local-first minimum website baseline:
 - Scripts: `test:e2e`, focused `test:e2e:*`, `test:e2e:install`, `audit:prod`, `gate:static`, and `gate:minimum`.
 - Verification passed: `npm run typecheck`, `npm run lint`, `npm test` (121/121), `npm run build`, `npm run test:e2e` (14 passed). The gate covers public/no-DB pages only; protected flows need authenticated fixtures.
 
-## 25. Post-audit update — Phase 8B repository test runs (2026-12-20)
+## 25. Post-audit update â€” Phase 8B repository test runs (2026-12-20)
 
 Added the approved repo-run MVP for trusted internal repositories:
-- Migration `012_repo_test_runs.sql` stores each run (`repo_test_runs`) plus four step records (`repo_test_run_steps`): clone, install, Test Hub minimum gate, and repository tests.
+- Migration `012_repo_test_runs.sql` stores each run (`repo_test_runs`) plus four step records (`repo_test_run_steps`): clone, install, Task Management Center minimum gate, and repository tests.
 - `lib/repo-runs/git.ts` validates/normalizes HTTPS and SSH GitHub/GitLab-style URLs, enforces server-side host/prefix allowlisting, lists branches via `git ls-remote`, detects the default branch, blocks main/master for testers, allows all branches for admins, and redacts server credentials from errors/logs.
 - `lib/queue/repo-runs.ts` enqueues jobs on `testhub-repo-runs`; `worker/run-worker.mjs` clones into `data/workspaces/repo-runs/<id>/`, runs the step pipeline, handles cancel/timeouts, persists step logs/summary/duration, writes a log artifact, and removes the workspace after completion.
-- `/repo-runs` provides URL paste → branch discovery → branch selection → start; `/repo-runs/[id]` shows an animated step timeline, statuses/durations, expandable logs, final pass/fail summary, and auto-refresh while active. Reads are scoped (testers see their own runs; admins see all).
+- `/repo-runs` provides URL paste â†’ branch discovery â†’ branch selection â†’ start; `/repo-runs/[id]` shows an animated step timeline, statuses/durations, expandable logs, final pass/fail summary, and auto-refresh while active. Reads are scoped (testers see their own runs; admins see all).
 - Credentials are server-configured only (`TESTHUB_GIT_HTTP_TOKEN`, optional username, or machine SSH keys), never accepted in the UI. No source upload and no arbitrary UI-supplied commands.
 - Verification passed: `npm run db:setup`, `npm run typecheck`, `npm run lint`, `npm test` (139/139), `npm run build`, and `node --check worker/run-worker.mjs`. No live repo clone/run was executed in-session; URL/branch/planner/API authorization logic is covered by tests.
 - Docker is not used as an execution sandbox in this MVP; it remains useful for local Postgres/Redis. Container isolation is a future hardening step.
 
-## 26. Post-audit update — Phase 8C local folder runs and run report folders (2026-12-24)
+## 26. Post-audit update â€” Phase 8C local folder runs and run report folders (2026-12-24)
 
 Extended repository test runs to support both trusted Git URLs and allowlisted local folders, with per-run browsable report folders:
 - Migration `013_local_runs_and_reports.sql` adds `source_type` (`GIT`/`LOCAL`), `local_path`, `report_dir`, `report_generated_at`, parsed test counts, and step `log_storage_path`.

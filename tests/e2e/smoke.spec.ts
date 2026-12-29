@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+﻿import { expect, test } from "@playwright/test";
 
 /**
  * Minimum website gate: smoke.
@@ -8,13 +8,13 @@ const pages = [
   {
     path: "/login",
     heading: "Welcome back",
-    title: /Sign In .*TestHub/i,
+    title: /Sign In .*Task Management Center/i,
     action: { role: "button" as const, name: "Sign in" },
   },
   {
     path: "/forgot-password",
     heading: "Forgot your password?",
-    title: /Forgot Password .*TestHub/i,
+    title: /Forgot Password .*Task Management Center/i,
     action: { role: "button" as const, name: "Send reset link" },
   },
 ];
@@ -55,3 +55,4 @@ test("smoke: root redirects to login when unauthenticated", async ({ page }) => 
   await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Sign in" })).toBeVisible();
 });
+

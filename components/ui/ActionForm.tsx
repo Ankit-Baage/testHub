@@ -15,6 +15,7 @@ type Props = {
   size?: "sm" | "md";
   onSuccess?: (message: string) => void;
   hideSubmitButton?: boolean;
+  confirmMessage?: string;
 };
 
 function buttonClass(variant: Props["variant"], size: Props["size"]): string {
@@ -34,6 +35,7 @@ export function ActionForm({
   size = "md",
   onSuccess,
   hideSubmitButton = false,
+  confirmMessage,
 }: Props) {
   const [state, formAction, pending] = useActionState(action, idleActionState);
   const [dismissedState, setDismissedState] = useState<ActionState | null>(null);
@@ -53,7 +55,13 @@ export function ActionForm({
   }, [visible, state]);
 
   return (
-    <form action={formAction} className={className}>
+    <form
+      action={formAction}
+      className={className}
+      onSubmit={(event) => {
+        if (confirmMessage && !window.confirm(confirmMessage)) event.preventDefault();
+      }}
+    >
       <fieldset disabled={pending} className="contents">
         {children}
       </fieldset>

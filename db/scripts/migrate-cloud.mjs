@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Cloud database migration helper: applies all SQL migrations in db/migrations/
  * against the configured DATABASE_URL and ensures the default organization exists.
  *
@@ -50,7 +50,7 @@ async function main() {
       console.log(`Applied db/migrations/${file}`);
     }
 
-    const organizationName = process.env.TESTHUB_ORGANIZATION_NAME?.trim() || "TestHub Team";
+    const organizationName = process.env.TESTHUB_ORGANIZATION_NAME?.trim() || "Task Management Center Team";
     const organizationSlug = process.env.TESTHUB_ORGANIZATION_SLUG?.trim() || "testhub-team";
     await pool.query(
       `INSERT INTO organizations (name, slug, is_active)
@@ -68,3 +68,4 @@ main().catch((error) => {
   console.error("Cloud migration failed:", error.message);
   process.exitCode = 1;
 });
+

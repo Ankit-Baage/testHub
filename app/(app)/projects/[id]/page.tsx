@@ -7,10 +7,10 @@ import { ConnectivityFallback } from "../../../../components/ui/ConnectivityFall
 import { Collapsible } from "../../../../components/ui/Collapsible";
 import { StatusBadge } from "../../../../components/ui/StatusBadge";
 import { requireUser } from "../../../../lib/auth/session";
-import { isAdmin } from "../../../../config/auth";
+import { isAdmin, isTechLead } from "../../../../config/auth";
 import { getProjectById, listEnvironments, listModulesForUser } from "../../../../lib/data/projects";
 import { listProjectAssignmentsForProject, listModuleAssignmentsForProject } from "../../../../lib/data/assignments";
-import { listTesters } from "../../../../lib/data/team";
+import { listAssignableTeamMembers } from "../../../../lib/data/team";
 import { listTestCasesForUser } from "../../../../lib/data/test-cases";
 import { listRunsForUser } from "../../../../lib/data/runs";
 import { listRepoRunsForProject, listRepoRunSteps } from "../../../../lib/data/repo-runs";
@@ -63,22 +63,24 @@ async function ProjectDetailContent({ params }: Props) {
 
   const user = await requireUser();
   const admin = isAdmin(user.role);
+  const canAssign = isTechLead(user.role);
+  const canViewAssignments = admin || canAssign;
   const project = await getProjectById(user, projectId);
   if (!project) notFound();
 
-  const [environments, modules, projectAssignments, moduleAssignments, testers, testCases, runs, repoRuns, gatePolicies, gateEvaluations] = await Promise.all([
+  const [environments, modules, projectAssignments, moduleAssignments, teamMembers, testCases, runs, repoRuns, gatePolicies, gateEvaluations] = await Promise.all([
     listEnvironments(projectId),
     listModulesForUser(user, projectId),
-    admin ? listProjectAssignmentsForProject(projectId) : Promise.resolve([]),
-    admin ? listModuleAssignmentsForProject(projectId) : Promise.resolve([]),
-    admin ? listTesters() : Promise.resolve([]),
+    canViewAssignments ? listProjectAssignmentsForProject(projectId) : Promise.resolve([]),
+    canViewAssignments ? listModuleAssignmentsForProject(projectId) : Promise.resolve([]),
+    canAssign ? listAssignableTeamMembers(user) : Promise.resolve([]),
     listTestCasesForUser(user, { projectId }),
     listRunsForUser(user, projectId),
     listRepoRunsForProject(user, projectId, 20),
     listQualityGatePolicies(projectId),
     evaluateProjectQualityGates(projectId),
   ]);
-  const allowedRunCommands = admin ? getAllowedRunCommands() : [];
+  const allowedRunCommands = isTechLead(user.role) ? getAllowedRunCommands() : [];
   const repoRunsWithDetails = await Promise.all(
     repoRuns.map(async (run) => ({
       run,
@@ -158,7 +160,7 @@ async function ProjectDetailContent({ params }: Props) {
         </div>
       </section>
 
-      {admin && (
+      {isTechLead(user.role) && (
         <section className="ui-card p-4">
           <h2 className="font-medium">Edit project</h2>
           <ActionForm action={updateProjectAction} submitLabel="Save project" className="mt-4 space-y-3">
@@ -208,7 +210,7 @@ async function ProjectDetailContent({ params }: Props) {
               ))}
             </ul>
           )}
-          {admin && (
+          {isTechLead(user.role) && (
             <div className="mt-4 border-t pt-4">
               <h3 className="text-sm font-medium">Add environment</h3>
               <ActionForm action={createEnvironmentAction} submitLabel="Add environment" className="mt-3 space-y-3">
@@ -262,7 +264,7 @@ async function ProjectDetailContent({ params }: Props) {
               })}
             </ul>
           )}
-          {admin && (
+          {isTechLead(user.role) && (
             <div className="mt-4 border-t pt-4">
               <h3 className="text-sm font-medium">Add module</h3>
               <ActionForm action={createModuleAction} submitLabel="Add module" className="mt-3 space-y-3">
@@ -278,15 +280,15 @@ async function ProjectDetailContent({ params }: Props) {
         </section>
       </div>
 
-      {admin && (
+      {canViewAssignments && (
         <>
           <section className="ui-card p-4">
             <h2 className="font-medium">Project assignments</h2>
-            <p className="mt-1 text-sm text-muted">Assign a whole project to a tester, or update an existing assignment.</p>
-            <ActionForm action={assignProjectAction} submitLabel="Save project assignment" className="mt-4 space-y-3">
+            <p className="mt-1 text-sm text-muted">{canAssign ? "Assign this project to a member of your team, or update an existing assignment." : "Read-only organization oversight."}</p>
+            {canAssign && <ActionForm action={assignProjectAction} submitLabel="Save project assignment" className="mt-4 space-y-3">
               <input type="hidden" name="projectId" value={project.id} />
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-                <SelectField name="assigneeId" label="Tester" required defaultValue="" options={[{value:"",label:"Select tester"}, ...testers.filter((t) => t.isActive).map((tester) => ({ value: String(tester.id), label: `${tester.name} (${tester.email})` }))]} />
+                <SelectField name="assigneeId" label="Team member" required defaultValue="" options={[{value:"",label:"Select team member"}, ...teamMembers.filter((member) => member.isActive).map((member) => ({ value: String(member.id), label: `${member.name} (${member.email})` }))]} />
                 <SelectField name="status" label="Status" defaultValue="NOT_STARTED" options={assignmentStatuses.map((status) => ({ value: status, label: formatStatus(status) }))} />
                 <label className="block text-sm">
                   <span className="ui-label">Due date</span>
@@ -297,7 +299,7 @@ async function ProjectDetailContent({ params }: Props) {
                   <input name="note" maxLength={2000} className="ui-input w-full" />
                 </label>
               </div>
-            </ActionForm>
+            </ActionForm>}
 
             {activeProjectAssignments.length === 0 ? (
               <p className="mt-4 text-sm text-muted">No project assignments.</p>
@@ -305,7 +307,7 @@ async function ProjectDetailContent({ params }: Props) {
               <div className="mt-4 overflow-x-auto">
                 <table className="ui-table">
                   <thead className="text-muted">
-                    <tr><th className="py-2 pr-3 text-center">Tester</th><th className="py-2 pr-3 text-center">Status</th><th className="py-2 pr-3 text-center">Due</th><th className="py-2 text-center">Actions</th></tr>
+                    <tr><th className="py-2 pr-3 text-center">Team member</th><th className="py-2 pr-3 text-center">Status</th><th className="py-2 pr-3 text-center">Due</th>{canAssign && <th className="py-2 text-center">Actions</th>}</tr>
                   </thead>
                   <tbody>
                     {activeProjectAssignments.map((a) => (
@@ -313,7 +315,7 @@ async function ProjectDetailContent({ params }: Props) {
                         <td className="py-2 pr-3 text-center"><div>{a.assigneeName}</div><div className="text-xs text-muted">{a.assigneeEmail}</div></td>
                         <td className="py-2 pr-3 text-center"><StatusBadge value={a.status} label={formatStatus(a.status)} /></td>
                         <td className="py-2 pr-3 text-center">{a.dueDate ?? "—"}</td>
-                        <td className="py-2 text-center">
+                        {canAssign && <td className="py-2 text-center">
                           <div className="flex flex-wrap items-center justify-center gap-2">
                             <AssignmentStatusModal
                               action={updateProjectAssignmentStatusAction}
@@ -324,7 +326,7 @@ async function ProjectDetailContent({ params }: Props) {
                               <input type="hidden" name="assignmentId" value={a.id} />
                             </ActionForm>
                           </div>
-                        </td>
+                        </td>}
                       </tr>
                     ))}
                   </tbody>
@@ -335,12 +337,12 @@ async function ProjectDetailContent({ params }: Props) {
 
           <section className="ui-card p-4">
             <h2 className="font-medium">Module assignments</h2>
-            <p className="mt-1 text-sm text-muted">Assign selected modules to testers. Module assignment also grants access to that project.</p>
-            <ActionForm action={assignModuleAction} submitLabel="Save module assignment" className="mt-4 space-y-3">
+            <p className="mt-1 text-sm text-muted">{canAssign ? "Assign selected modules to team members. Module assignment also grants access to that project." : "Read-only organization oversight."}</p>
+            {canAssign && <ActionForm action={assignModuleAction} submitLabel="Save module assignment" className="mt-4 space-y-3">
               <input type="hidden" name="projectId" value={project.id} />
               <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
                 <SelectField name="moduleId" label="Module" required defaultValue="" options={[{value:"",label:"Select module"}, ...modules.map((mod) => ({ value: String(mod.id), label: `${mod.name} (${mod.code})` }))]} />
-                <SelectField name="assigneeId" label="Tester" required defaultValue="" options={[{value:"",label:"Select tester"}, ...testers.filter((t) => t.isActive).map((tester) => ({ value: String(tester.id), label: `${tester.name} (${tester.email})` }))]} />
+                <SelectField name="assigneeId" label="Team member" required defaultValue="" options={[{value:"",label:"Select team member"}, ...teamMembers.filter((member) => member.isActive).map((member) => ({ value: String(member.id), label: `${member.name} (${member.email})` }))]} />
                 <SelectField name="status" label="Status" defaultValue="NOT_STARTED" options={assignmentStatuses.map((status) => ({ value: status, label: formatStatus(status) }))} />
                 <label className="block text-sm">
                   <span className="ui-label">Due date</span>
@@ -351,7 +353,7 @@ async function ProjectDetailContent({ params }: Props) {
                   <input name="note" maxLength={2000} className="ui-input w-full" />
                 </label>
               </div>
-            </ActionForm>
+            </ActionForm>}
 
             {activeModuleAssignments.length === 0 ? (
               <p className="mt-4 text-sm text-muted">No module assignments.</p>
@@ -359,7 +361,7 @@ async function ProjectDetailContent({ params }: Props) {
               <div className="mt-4 overflow-x-auto">
                 <table className="ui-table">
                   <thead className="text-muted">
-                    <tr><th className="py-2 pr-3 text-center">Module</th><th className="py-2 pr-3 text-center">Tester</th><th className="py-2 pr-3 text-center">Status</th><th className="py-2 pr-3 text-center">Due</th><th className="py-2 text-center">Actions</th></tr>
+                    <tr><th className="py-2 pr-3 text-center">Module</th><th className="py-2 pr-3 text-center">Team member</th><th className="py-2 pr-3 text-center">Status</th><th className="py-2 pr-3 text-center">Due</th>{canAssign && <th className="py-2 text-center">Actions</th>}</tr>
                   </thead>
                   <tbody>
                     {activeModuleAssignments.map((a) => (
@@ -368,7 +370,7 @@ async function ProjectDetailContent({ params }: Props) {
                         <td className="py-2 pr-3 text-center"><div>{a.assigneeName}</div><div className="text-xs text-muted">{a.assigneeEmail}</div></td>
                         <td className="py-2 pr-3 text-center"><StatusBadge value={a.status} label={formatStatus(a.status)} /></td>
                         <td className="py-2 pr-3 text-center">{a.dueDate ?? "—"}</td>
-                        <td className="py-2 text-center">
+                        {canAssign && <td className="py-2 text-center">
                           <div className="flex flex-wrap items-center justify-center gap-2">
                             <AssignmentStatusModal
                               action={updateModuleAssignmentStatusAction}
@@ -379,7 +381,7 @@ async function ProjectDetailContent({ params }: Props) {
                               <input type="hidden" name="assignmentId" value={a.id} />
                             </ActionForm>
                           </div>
-                        </td>
+                        </td>}
                       </tr>
                     ))}
                   </tbody>
@@ -424,7 +426,7 @@ async function ProjectDetailContent({ params }: Props) {
           </div>
         )}
 
-        {modules.length > 0 ? (
+        {isTechLead(user.role) && modules.length > 0 ? (
           <div className="mt-4 border-t pt-4">
             <h3 className="text-sm font-medium">Create test case</h3>
             <ActionForm action={createTestCaseAction} submitLabel="Create test case" className="mt-3 space-y-3">
@@ -591,9 +593,9 @@ async function ProjectDetailContent({ params }: Props) {
           <Link href="/runs" className="text-sm underline">All runs</Link>
         </div>
 
-        {admin && (
+        {isTechLead(user.role) && (
           <div className="mt-4 border-t pt-4">
-            <h3 className="text-sm font-medium">Start run (admin)</h3>
+            <h3 className="text-sm font-medium">Start run</h3>
             {allowedRunCommands.length === 0 ? (
               <p className="mt-2 text-sm text-muted">No allowed commands configured. Set <code>TESTHUB_ALLOWED_RUN_COMMANDS</code> in <code>.env.local</code>.</p>
             ) : (
@@ -675,7 +677,7 @@ async function ProjectDetailContent({ params }: Props) {
           </div>
         )}
 
-        {admin && (
+        {isTechLead(user.role) && (
           <div className="mt-6 space-y-4 border-t pt-4">
             <div>
               <h3 className="text-sm font-medium">Add policy</h3>

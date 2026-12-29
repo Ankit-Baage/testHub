@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireApiAdmin, requireApiUser } from "../../../../../lib/auth/api";
+import { requireApiTechLead, requireApiUser } from "../../../../../lib/auth/api";
 import { getProjectById, listEnvironments, createEnvironment } from "../../../../../lib/data/projects";
 import { recordActivity } from "../../../../../lib/data/activity";
 import { pool } from "../../../../../lib/db";
@@ -23,7 +23,7 @@ export async function GET(_request: Request, ctx: Ctx) {
 }
 
 export async function POST(request: Request, ctx: Ctx) {
-  const result = await requireApiAdmin();
+  const result = await requireApiTechLead();
   if (result.error) return result.error;
   const { id } = await ctx.params;
   const projectId = parseIdParam(id);

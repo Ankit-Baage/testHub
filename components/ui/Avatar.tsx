@@ -31,6 +31,31 @@ const PALETTE = [
   { bg: "bg-slate-700", text: "text-white" },
 ] as const;
 
+const DESIGNATION_STYLES = {
+  admin: { bg: "bg-brand-navy", text: "text-white", ring: "ring-brand-navy", shape: "circle" },
+  lead: { bg: "bg-brand", text: "text-white", ring: "ring-brand", shape: "circle" },
+  frontend: { bg: "bg-brand-sky", text: "text-brand-navy-deep", ring: "ring-brand-sky", shape: "circle" },
+  backend: { bg: "bg-sky-700", text: "text-white", ring: "ring-sky-700", shape: "circle" },
+  tester: { bg: "bg-success", text: "text-white", ring: "ring-success", shape: "circle" },
+  designer: { bg: "bg-accent", text: "text-brand-navy-deep", ring: "ring-accent", shape: "circle" },
+} as const;
+
+function designationKey(designation?: string | null): keyof typeof DESIGNATION_STYLES | null {
+  const normalized = (designation ?? "").trim().toLowerCase().replace(/\s+/g, " ");
+  if (["admin", "administrator"].includes(normalized)) return "admin";
+  if (["lead", "tech lead", "team lead", "engineering lead"].includes(normalized)) return "lead";
+  if (["frontend", "front-end", "frontend engineer", "front-end engineer"].includes(normalized)) return "frontend";
+  if (["backend", "back-end", "backend engineer", "back-end engineer"].includes(normalized)) return "backend";
+  if (["tester", "qa", "qa tester", "quality assurance"].includes(normalized)) return "tester";
+  if (["designer", "ui designer", "ux designer", "ui/ux designer"].includes(normalized)) return "designer";
+  return null;
+}
+
+export function avatarShapeForDesignation(designation?: string | null): "circle" | "square" {
+  const key = designationKey(designation);
+  return key ? DESIGNATION_STYLES[key].shape : "circle";
+}
+
 function hashName(name: string): number {
   let hash = 0;
   for (let i = 0; i < name.length; i++) {
@@ -61,6 +86,7 @@ export type AvatarStatus = "active" | "inactive" | "busy" | "none";
 type Props = {
   src?: string | null;
   name: string;
+  designation?: string | null;
   size?: AvatarSize | LegacySize;
   /** Circles for people, rounded squares for teams/workspaces. */
   shape?: "circle" | "square";
@@ -82,17 +108,21 @@ function statusColor(status: AvatarStatus): string {
 export function Avatar({
   src,
   name,
+  designation,
   size = 32,
-  shape = "circle",
+  shape,
   status = "none",
   ringClassName = "ring-canvas",
   className = "",
   title,
 }: Props) {
   const px = SIZE_PX[size];
-  const radius = RADIUS[shape][px as AvatarSize];
+  const styleKey = designationKey(designation);
+  const designationStyle = styleKey ? DESIGNATION_STYLES[styleKey] : null;
+  const avatarShape = shape ?? designationStyle?.shape ?? "circle";
+  const radius = RADIUS[avatarShape][px as AvatarSize];
   const initials = getInitials(name);
-  const color = avatarColor(name);
+  const color = designationStyle ?? avatarColor(name);
   const fontSize = Math.max(9, Math.round(px * 0.4));
   const dot = Math.max(8, Math.round(px * 0.25));
   const showDot = status !== "none";
@@ -111,7 +141,7 @@ export function Avatar({
           alt={name}
           width={px}
           height={px}
-          className={`${radius} h-full w-full border border-line/70 object-cover shadow-xs`}
+          className={`${radius} h-full w-full border border-line/70 object-cover shadow-xs ring-2 ${designationStyle?.ring ?? "ring-line"}`}
           style={{ width: px, height: px }}
         />
       ) : (
@@ -139,6 +169,7 @@ export type AvatarStackPerson = {
   id?: string | number;
   name: string;
   src?: string | null;
+  designation?: string | null;
   status?: AvatarStatus;
 };
 
@@ -146,7 +177,7 @@ export function AvatarStack({
   people,
   size = 32,
   max = 4,
-  shape = "circle",
+  shape,
   ringClassName = "ring-canvas",
   className = "",
 }: {
@@ -162,19 +193,20 @@ export function AvatarStack({
   const extra = Math.max(0, people.length - shown.length);
   const overlap = Math.round(px * 0.3);
   const fontSize = Math.max(9, Math.round(px * 0.36));
-  const radius = RADIUS[shape][px as AvatarSize];
+  const radius = RADIUS[shape ?? "circle"][px as AvatarSize];
 
   return (
     <div className={`flex items-center ${className}`} aria-label={`${people.length} people`}>
       {shown.map((person, index) => (
         <span
           key={person.id ?? `${person.name}-${index}`}
-          className={`relative rounded-full ring-2 ${ringClassName}`}
+          className={`relative ${RADIUS[shape ?? avatarShapeForDesignation(person.designation)][px as AvatarSize]} ring-2 ${ringClassName}`}
           style={{ marginLeft: index === 0 ? 0 : -overlap, zIndex: shown.length - index }}
         >
           <Avatar
             src={person.src}
             name={person.name}
+            designation={person.designation}
             size={size}
             shape={shape}
             status={person.status ?? "none"}

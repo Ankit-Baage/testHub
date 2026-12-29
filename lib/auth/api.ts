@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { auth } from "../../auth";
-import { isAdmin } from "../../config/auth";
+import { isAdmin, isTechLead } from "../../config/auth";
 import type { SessionUser } from "./session";
 
 /** API-safe session read: returns null instead of redirecting. */
@@ -38,6 +38,17 @@ export async function requireApiAdmin(): Promise<
   if (result.error) return result;
   if (!isAdmin(result.user.role)) {
     return { error: apiError("Administrator access required.", 403) };
+  }
+  return result;
+}
+
+export async function requireApiTechLead(): Promise<
+  { user: SessionUser; error?: never } | { user?: never; error: NextResponse }
+> {
+  const result = await requireApiUser();
+  if (result.error) return result;
+  if (!isTechLead(result.user.role)) {
+    return { error: apiError("Tech Lead access required.", 403) };
   }
   return result;
 }

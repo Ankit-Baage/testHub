@@ -167,9 +167,9 @@ async function MyDashboardContent() {
         <div aria-hidden="true" className="pointer-events-none absolute -bottom-20 left-1/3 h-56 w-56 rounded-full bg-accent/15 blur-3xl" />
         <div className="relative flex flex-col gap-6 md:flex-row md:items-center md:justify-between">
           <div className="flex items-start gap-4">
-            <Avatar src={avatarUrl} name={displayName} size="lg" className="ring-2 ring-white/25" />
+            <Avatar src={avatarUrl} name={displayName} designation={profile?.designation || "Tester"} size="lg" className="ring-2 ring-white/25" />
             <div className="min-w-0">
-              <p className="text-xs font-semibold uppercase tracking-widest text-indigo-200">Tester workspace</p>
+              <p className="text-xs font-semibold uppercase tracking-widest text-indigo-200">Team member workspace</p>
               <h1 className="mt-1 text-2xl font-bold tracking-tight text-white sm:text-3xl">Hello, {displayName}</h1>
               <div className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-indigo-100/85">
                 {profile?.designation && <span>{profile.designation}</span>}
