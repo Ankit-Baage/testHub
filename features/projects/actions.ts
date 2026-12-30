@@ -189,7 +189,12 @@ export async function setupProjectGithubCiAction(_prev: ActionState, formData: F
       [projectId],
     );
     for (const assignment of assignments.rows) {
-      await ensureGithubTestingAssignmentBranch(repo, Number(assignment.id));
+      const assignmentId = Number(assignment.id);
+      const branchName = await ensureGithubTestingAssignmentBranch(repo, assignmentId);
+      await pool.query(
+        "UPDATE testing_assignments SET branch_name = $2 WHERE id = $1 AND project_id = $3",
+        [assignmentId, branchName, projectId],
+      );
     }
     await pool.query(
       `INSERT INTO ci_webhook_configs (project_id, source_name, allowed_events, is_enabled, created_by)

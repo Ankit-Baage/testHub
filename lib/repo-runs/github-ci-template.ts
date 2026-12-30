@@ -70,7 +70,7 @@ const outcomes = [process.env.TESTS_OUTCOME, process.env.BUILD_OUTCOME, process.
 const passed = outcomes.every((outcome) => outcome === "success");
 const baseUrl = process.env.TESTHUB_URL.replace(/\\/+$/, "");
 const branch = process.env.GITHUB_REF_NAME ?? "";
-const assignment = /^qa\\/tests\\/assignment-(\\d+)$/.exec(branch);
+const assignment = /^qa\\/assignment-(\\d+)$/.exec(branch);
 const reportUrl = process.env.GITHUB_RUN_URL;
 
 const payload = {

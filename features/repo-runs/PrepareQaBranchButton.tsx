@@ -21,7 +21,7 @@ export function PrepareQaBranchButton({ projectId, sourceHref }: { projectId: nu
     {state.message && <StatusAlert tone={state.ok ? "success" : "error"} className="mt-2 text-xs">{state.message}</StatusAlert>}
     {state.ok && <div className="mt-2 rounded-xl border border-line bg-surface-2 p-3 text-xs text-muted">
       <p>TestHub installed the minimum-gate workflow, connected its callback, and prepared <code className="font-mono text-ink">qa/tests</code>.</p>
-      <p className="mt-2">When a testing assignment is created, TestHub prepares its branch, such as <code className="font-mono text-ink">qa/tests/assignment-42</code>. Add tests under <code className="font-mono text-ink">tests/&lt;module&gt;/</code> and push that assignment branch.</p>
+      <p className="mt-2">When a testing assignment is created, TestHub prepares its branch, such as <code className="font-mono text-ink">qa/assignment-42</code>. Add tests under <code className="font-mono text-ink">tests/&lt;module&gt;/</code> and push that assignment branch.</p>
       <a href={branchHref} target="_blank" rel="noreferrer noopener" className="ui-link mt-2 inline-block">View qa/tests on GitHub</a>
     </div>}
   </div>;

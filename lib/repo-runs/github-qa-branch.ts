@@ -3,6 +3,11 @@ import "server-only";
 import type { ParsedRepoUrl } from "./git";
 
 export const QA_TEST_BRANCH = "qa/tests";
+export const QA_TEST_ASSIGNMENT_BRANCH_PREFIX = "qa/assignment-";
+
+export function testingAssignmentBranchName(assignmentId: number): string {
+  return `${QA_TEST_ASSIGNMENT_BRANCH_PREFIX}${assignmentId}`;
+}
 
 type GitHubBranchInfo = { branch: typeof QA_TEST_BRANCH; defaultBranch: string; created: boolean };
 type GitHubRef = { ref?: string };
@@ -81,7 +86,7 @@ export async function ensureGithubTestingAssignmentBranch(repo: ParsedRepoUrl, a
   const writeToken = process.env.TESTHUB_GITHUB_WRITE_TOKEN?.trim();
   if (!writeToken) throw new Error("Configure TESTHUB_GITHUB_WRITE_TOKEN with repository Contents write permission to create assignment branches.");
 
-  const branch = `${QA_TEST_BRANCH}/assignment-${assignmentId}`;
+  const branch = testingAssignmentBranchName(assignmentId);
   const basePath = `/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}`;
   const refsPath = `${basePath}/git/matching-refs/heads/${branch}`;
   const current = await githubRequest<GitHubRef[]>(refsPath, { token: writeToken });

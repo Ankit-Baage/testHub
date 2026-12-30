@@ -323,7 +323,7 @@ async function GuideContent() {
               Option B: Testing via GitHub Repository
             </p>
             <ol className="mt-2.5 space-y-2 text-xs leading-relaxed text-muted">
-              <li>1. When a GitHub project is created or set up, TestHub installs its workflow, callback and repository settings, then prepares <code>qa/tests</code>. Creating a testing assignment prepares its own <code>qa/tests/assignment-ID</code> branch.</li>
+              <li>1. When a GitHub project is created or set up, TestHub installs its workflow, callback and repository settings, then prepares <code>qa/tests</code>. Creating a testing assignment prepares its own <code>qa/assignment-ID</code> branch from that base.</li>
               <li>2. Tester opens the assignment&apos;s <strong>Clone locally</strong> instructions, writes tests in the repository&apos;s test folder, then commits and pushes the assignment branch.</li>
               <li>3. GitHub Actions runs the repository tests, build and lint checks, then posts the result to TestHub automatically. Repository variables and the encrypted webhook secret are set during project setup.</li>
             </ol>

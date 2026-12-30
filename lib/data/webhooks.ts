@@ -5,7 +5,6 @@ import { pool } from "../db";
 import { isSupabaseStorageEnabled, uploadStorageObject } from "../storage/supabase";
 import type { AccessUser } from "../auth/permissions";
 import { isAdmin } from "../../config/auth";
-import { QA_TEST_BRANCH } from "../repo-runs/github-qa-branch";
 import {
   isCiWebhookEvent,
   type CiWebhookEvent,
@@ -231,8 +230,7 @@ export async function recordCiWebhookEvent(
       if (!assignment.rows[0]) throw new Error("Testing assignment does not belong to this project.");
       if (String(assignment.rows[0].status) === "APPROVED") throw new Error("This testing assignment is already approved.");
       const assignedBranch = String(assignment.rows[0].branch_name);
-      const isSharedQaBranch = payload.branch === QA_TEST_BRANCH && assignedBranch.startsWith(`${QA_TEST_BRANCH}/assignment-`);
-      if (assignedBranch !== payload.branch && !isSharedQaBranch) throw new Error("Webhook branch does not match the testing assignment.");
+      if (assignedBranch !== payload.branch) throw new Error("Webhook branch does not match the testing assignment.");
       const assignmentModuleId = assignment.rows[0].module_id === null ? null : Number(assignment.rows[0].module_id);
       if (moduleId !== null && moduleId !== assignmentModuleId) {
         throw new Error("Testing assignment does not belong to this module.");

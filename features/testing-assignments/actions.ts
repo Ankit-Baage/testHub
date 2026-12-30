@@ -5,7 +5,7 @@ import { requireTechLead, requireUser } from "../../lib/auth/session";
 import { pool } from "../../lib/db";
 import { recordActivity } from "../../lib/data/activity";
 import { testingTypes, type TestingType } from "../../lib/data/types";
-import { ensureGithubTestingAssignmentBranch, QA_TEST_BRANCH } from "../../lib/repo-runs/github-qa-branch";
+import { ensureGithubTestingAssignmentBranch, testingAssignmentBranchName } from "../../lib/repo-runs/github-qa-branch";
 import { provisionGithubRepoForTestHub } from "../../lib/repo-runs/github-ci-setup";
 import { parseAndValidateRepoUrl } from "../../lib/repo-runs/git";
 import { actionFailure, actionSuccess, type ActionState } from "../../lib/action-state";
@@ -89,7 +89,7 @@ export async function createTestingAssignmentAction(_prev: ActionState, formData
       );
       const assignmentId = Number(inserted.rows[0].id);
       createdAssignmentId = assignmentId;
-      const branchName = `${QA_TEST_BRANCH}/assignment-${assignmentId}`;
+      const branchName = testingAssignmentBranchName(assignmentId);
       await client.query("UPDATE testing_assignments SET branch_name = $2 WHERE id = $1", [assignmentId, branchName]);
       if (project.rows[0].source_type === "GIT") {
         await client.query(
