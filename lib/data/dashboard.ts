@@ -54,6 +54,8 @@ export async function getDashboardProjects(user: AccessUser): Promise<ProjectDas
       SELECT 1 FROM project_assignments pa WHERE pa.project_id = p.id AND pa.assignee_id = $1 AND pa.is_active = TRUE
     ) OR EXISTS (
       SELECT 1 FROM test_assignments ta WHERE ta.project_id = p.id AND ta.assignee_id = $1 AND ta.is_active = TRUE
+    ) OR EXISTS (
+      SELECT 1 FROM testing_assignments qa WHERE qa.project_id = p.id AND qa.tester_id = $1 AND qa.is_active = TRUE
     ))`;
   }
 
@@ -68,18 +70,30 @@ export async function getDashboardProjects(user: AccessUser): Promise<ProjectDas
        FROM projects p
        LEFT JOIN users lead ON lead.id = p.tech_lead_id
        LEFT JOIN (
-         SELECT ta.project_id,
-                COUNT(*) FILTER (WHERE ta.is_active = TRUE)::int AS total_assignments,
-                COUNT(*) FILTER (WHERE ta.is_active = TRUE AND ta.status = 'APPROVED')::int AS approved_assignments,
-                COUNT(*) FILTER (WHERE ta.is_active = TRUE AND ta.status <> 'NOT_STARTED')::int AS started_assignments
-           FROM test_assignments ta
-          GROUP BY ta.project_id
+         SELECT assignments.project_id,
+                COUNT(*) FILTER (WHERE assignments.is_active = TRUE)::int AS total_assignments,
+                COUNT(*) FILTER (WHERE assignments.is_active = TRUE AND assignments.status = 'APPROVED')::int AS approved_assignments,
+                COUNT(*) FILTER (WHERE assignments.is_active = TRUE AND assignments.status NOT IN ('NOT_STARTED', 'ASSIGNED'))::int AS started_assignments
+           FROM (
+             SELECT project_id, is_active, status FROM project_assignments
+             UNION ALL
+             SELECT project_id, is_active, status FROM test_assignments
+             UNION ALL
+             SELECT project_id, is_active, status FROM testing_assignments
+           ) assignments
+          GROUP BY assignments.project_id
        ) stats ON stats.project_id = p.id
        LEFT JOIN (
-         SELECT project_id, MIN(created_at) AS assigned_at
-           FROM project_assignments
-          WHERE is_active = TRUE
-          GROUP BY project_id
+         SELECT assignments.project_id, MIN(assignments.created_at) AS assigned_at
+           FROM (
+             SELECT project_id, created_at, is_active FROM project_assignments
+             UNION ALL
+             SELECT project_id, created_at, is_active FROM test_assignments
+             UNION ALL
+             SELECT project_id, created_at, is_active FROM testing_assignments
+           ) assignments
+          WHERE assignments.is_active = TRUE
+          GROUP BY assignments.project_id
        ) assign_dates ON assign_dates.project_id = p.id
        ${where}
        ORDER BY p.created_at DESC, p.id DESC`,

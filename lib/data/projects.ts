@@ -29,6 +29,7 @@ export type ProjectOverviewRow = ProjectRow & {
   techLeadNames: string[];
   totalAssignments: number;
   approvedAssignments: number;
+  startedAssignments: number;
   completionPercent: number;
 };
 
@@ -99,24 +100,39 @@ export async function listProjectOverviewsForUser(user: AccessUser): Promise<Pro
             lead.name AS tech_lead_name,
             COALESCE(stats.total_assignments, 0)::int AS total_assignments,
             COALESCE(stats.approved_assignments, 0)::int AS approved_assignments,
+            COALESCE(stats.started_assignments, 0)::int AS started_assignments,
             assign_dates.assigned_at,
             COALESCE(assign_dates.assignee_ids, ARRAY[]::text[]) AS assigned_member_ids,
             COALESCE(all_assignees.assignee_names, ARRAY[]::text[]) AS assigned_member_names
        FROM projects p
        LEFT JOIN users lead ON lead.id = p.tech_lead_id
        LEFT JOIN (
-         SELECT ta.project_id,
-                COUNT(*) FILTER (WHERE ta.is_active = TRUE)::int AS total_assignments,
-                COUNT(*) FILTER (WHERE ta.is_active = TRUE AND ta.status = 'APPROVED')::int AS approved_assignments
-           FROM test_assignments ta
-          GROUP BY ta.project_id
+         SELECT assignments.project_id,
+                COUNT(*) FILTER (WHERE assignments.is_active = TRUE)::int AS total_assignments,
+                COUNT(*) FILTER (WHERE assignments.is_active = TRUE AND assignments.status = 'APPROVED')::int AS approved_assignments,
+                COUNT(*) FILTER (WHERE assignments.is_active = TRUE AND assignments.status NOT IN ('NOT_STARTED', 'ASSIGNED'))::int AS started_assignments
+           FROM (
+             SELECT project_id, is_active, status FROM project_assignments
+             UNION ALL
+             SELECT project_id, is_active, status FROM test_assignments
+             UNION ALL
+             SELECT project_id, is_active, status FROM testing_assignments
+           ) assignments
+          GROUP BY assignments.project_id
        ) stats ON stats.project_id = p.id
        LEFT JOIN (
-         SELECT pa.project_id, MIN(pa.created_at) AS assigned_at,
-                ARRAY_AGG(DISTINCT pa.assignee_id::text ORDER BY pa.assignee_id::text) AS assignee_ids
-           FROM project_assignments pa
-          WHERE pa.is_active = TRUE
-          GROUP BY pa.project_id
+         SELECT assignments.project_id,
+                MIN(assignments.created_at) FILTER (WHERE assignments.is_active = TRUE) AS assigned_at,
+                ARRAY_AGG(DISTINCT assignments.assignee_id ORDER BY assignments.assignee_id)
+                  FILTER (WHERE assignments.is_active = TRUE) AS assignee_ids
+           FROM (
+             SELECT project_id, created_at, is_active, assignee_id::text AS assignee_id FROM project_assignments
+             UNION ALL
+             SELECT project_id, created_at, is_active, assignee_id::text AS assignee_id FROM test_assignments
+             UNION ALL
+             SELECT project_id, created_at, is_active, tester_id::text AS assignee_id FROM testing_assignments
+           ) assignments
+          GROUP BY assignments.project_id
        ) assign_dates ON assign_dates.project_id = p.id
        LEFT JOIN (
          SELECT assigned.project_id,
@@ -144,6 +160,7 @@ export async function listProjectOverviewsForUser(user: AccessUser): Promise<Pro
   return result.rows.map((row) => {
     const total = Number(row.total_assignments ?? 0);
     const approved = Number(row.approved_assignments ?? 0);
+    const started = Number(row.started_assignments ?? 0);
     const completionPercent = total > 0 ? Math.round((approved / total) * 100) : 0;
     const techLeadName = row.tech_lead_name ? String(row.tech_lead_name) : null;
     return {
@@ -154,6 +171,7 @@ export async function listProjectOverviewsForUser(user: AccessUser): Promise<Pro
       techLeadNames: techLeadName ? [techLeadName] : [],
       totalAssignments: total,
       approvedAssignments: approved,
+      startedAssignments: started,
       completionPercent,
     };
   });

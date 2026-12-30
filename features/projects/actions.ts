@@ -17,6 +17,8 @@ import { projectPhases } from "../../lib/data/types";
 import { upsertProjectAssignment } from "../../lib/data/assignments";
 import { actionFailure, actionSuccess, type ActionState } from "../../lib/action-state";
 import { parseProjectSource } from "../../lib/projects/source";
+import { parseAndValidateRepoUrl } from "../../lib/repo-runs/git";
+import { provisionGithubRepoForTestHub } from "../../lib/repo-runs/github-ci-setup";
 import {
   parsePositiveId,
   parseEnum,
@@ -123,10 +125,83 @@ export async function createProjectAction(
       details: { code: project.code, name: project.name, phase },
     });
 
+    let setupNote = "";
+    if (source.sourceType === "GIT" && source.sourceLocation) {
+      try {
+        const repo = parseAndValidateRepoUrl(source.sourceLocation);
+        if (repo.provider === "github") {
+          await provisionGithubRepoForTestHub(repo, project.id);
+          await pool.query(
+            `INSERT INTO ci_webhook_configs (project_id, source_name, allowed_events, is_enabled, created_by)
+             VALUES ($1, 'github-actions', ARRAY['RUN_COMPLETED','RUN_FAILED']::text[], TRUE, $2)
+             ON CONFLICT (project_id) DO UPDATE
+               SET source_name = 'github-actions',
+                   allowed_events = ARRAY['RUN_COMPLETED','RUN_FAILED']::text[],
+                   is_enabled = TRUE,
+                   updated_at = now()`,
+            [project.id, admin.id],
+          );
+          await recordActivity(pool, {
+            actorId: admin.id,
+            entityType: "project",
+            entityId: project.id,
+            action: "project.github_ci_configured",
+            details: { owner: repo.owner, repo: repo.repo },
+          });
+          setupNote = " GitHub Actions is connected to TestHub.";
+        }
+      } catch (setupError) {
+        const setupMessage = setupError instanceof Error ? setupError.message : "GitHub CI setup failed.";
+        console.error("[projects] GitHub CI setup failed", setupError);
+        setupNote = ` GitHub CI needs setup: ${setupMessage}`;
+      }
+    }
+
     revalidatePath("/projects");
     revalidatePath("/dashboard");
     revalidatePath("/repo-runs");
-    return actionSuccess("Project created.");
+    return actionSuccess(`Project created.${setupNote}`);
+  } catch (error) {
+    return actionFailure(message(error));
+  }
+}
+
+export async function setupProjectGithubCiAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  try {
+    const lead = await requireTechLead();
+    const projectId = parsePositiveId(formData.get("projectId"), "projectId");
+    const project = await pool.query(
+      `SELECT source_location FROM projects
+        WHERE id = $1 AND tech_lead_id = $2 AND is_active = TRUE AND source_type = 'GIT'`,
+      [projectId, lead.id],
+    );
+    const sourceLocation = project.rows[0]?.source_location;
+    if (!sourceLocation) return actionFailure("This project does not have a Git repository configured.");
+    const repo = parseAndValidateRepoUrl(String(sourceLocation));
+    if (repo.provider !== "github") return actionFailure("Automatic TestHub setup currently supports GitHub.com repositories.");
+
+    await provisionGithubRepoForTestHub(repo, projectId);
+    await pool.query(
+      `INSERT INTO ci_webhook_configs (project_id, source_name, allowed_events, is_enabled, created_by)
+       VALUES ($1, 'github-actions', ARRAY['RUN_COMPLETED','RUN_FAILED']::text[], TRUE, $2)
+       ON CONFLICT (project_id) DO UPDATE
+         SET source_name = 'github-actions',
+             allowed_events = ARRAY['RUN_COMPLETED','RUN_FAILED']::text[],
+             is_enabled = TRUE,
+             updated_at = now()`,
+      [projectId, lead.id],
+    );
+    await recordActivity(pool, {
+      actorId: lead.id,
+      entityType: "project",
+      entityId: projectId,
+      action: "project.github_ci_configured",
+      details: { owner: repo.owner, repo: repo.repo },
+    });
+    revalidatePath(`/projects/${projectId}`);
+    revalidatePath("/projects");
+    revalidatePath("/webhooks");
+    return actionSuccess("GitHub Actions is configured. Pushes will run the minimum gate and report results to TestHub.");
   } catch (error) {
     return actionFailure(message(error));
   }

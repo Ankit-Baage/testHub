@@ -58,6 +58,7 @@ async function ProjectsContent() {
             assignedMemberNames: project.assignedMemberNames,
             assignedAt: fmtDate(project.assignedAt ?? project.createdAt),
             techLeadNames: project.techLeadNames,
+            startedAssignments: project.startedAssignments,
             completionPercent: project.completionPercent,
             description: project.description,
             sourceType: project.sourceType,

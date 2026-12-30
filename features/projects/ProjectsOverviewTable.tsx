@@ -19,6 +19,7 @@ export type ProjectOverviewRow = {
   assignedMemberNames: string[];
   assignedAt: string;
   techLeadNames: string[];
+  startedAssignments: number;
   completionPercent: number;
   description: string | null;
   sourceType: string | null;
@@ -27,13 +28,13 @@ export type ProjectOverviewRow = {
 
 function progressStatus(row: ProjectOverviewRow): string {
   if (row.completionPercent >= 100) return "APPROVED";
-  if (row.completionPercent > 0) return "IN_PROGRESS";
+  if (row.startedAssignments > 0) return "IN_PROGRESS";
   return "NOT_STARTED";
 }
 
 function progressLabel(row: ProjectOverviewRow): string {
   if (row.completionPercent >= 100) return "Completed";
-  if (row.completionPercent > 0) return "In progress";
+  if (row.startedAssignments > 0) return "In progress";
   return "Not started";
 }
 

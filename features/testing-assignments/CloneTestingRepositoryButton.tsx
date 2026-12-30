@@ -1,27 +1,16 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Clipboard, GitBranch, X } from "lucide-react";
-
-function repositoryFolderName(repoUrl: string): string {
-  try {
-    const pathname = new URL(repoUrl).pathname.replace(/\/+$/, "");
-    const name = pathname.split("/").pop()?.replace(/\.git$/i, "");
-    return name || "project-repository";
-  } catch {
-    return "project-repository";
-  }
-}
 
 export function CloneTestingRepositoryButton({ repoUrl, branchName }: { repoUrl: string; branchName: string }) {
   const [open, setOpen] = useState(false);
   const [copied, setCopied] = useState<"clone" | "pull" | null>(null);
   const dialogRef = useRef<HTMLElement>(null);
-  const folderName = useMemo(() => repositoryFolderName(repoUrl), [repoUrl]);
   const branch = branchName.trim() || "qa/tests";
-  const cloneCommands = `git clone --branch qa/tests ${repoUrl}\ncd ${folderName}\ngit switch -c ${branch}`;
-  const pullCommands = `git fetch origin\ngit switch qa/tests\ngit pull origin qa/tests\ngit switch -c ${branch}`;
+  const cloneCommands = `git clone --branch ${branch} ${repoUrl}`;
+  const pullCommands = `git fetch origin\ngit switch --track origin/${branch}`;
   const pushCommand = `git push -u origin ${branch}`;
 
   useEffect(() => {

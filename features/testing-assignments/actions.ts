@@ -5,7 +5,9 @@ import { requireTechLead, requireUser } from "../../lib/auth/session";
 import { pool } from "../../lib/db";
 import { recordActivity } from "../../lib/data/activity";
 import { testingTypes, type TestingType } from "../../lib/data/types";
-import { QA_TEST_BRANCH } from "../../lib/repo-runs/github-qa-branch";
+import { ensureGithubTestingAssignmentBranch, QA_TEST_BRANCH } from "../../lib/repo-runs/github-qa-branch";
+import { provisionGithubRepoForTestHub } from "../../lib/repo-runs/github-ci-setup";
+import { parseAndValidateRepoUrl } from "../../lib/repo-runs/git";
 import { actionFailure, actionSuccess, type ActionState } from "../../lib/action-state";
 import { parseDueDate, parseEnum, parsePositiveId, readText, ValidationError } from "../../lib/validation";
 
@@ -54,10 +56,13 @@ export async function createTestingAssignmentAction(_prev: ActionState, formData
     }
 
     const client = await pool.connect();
+    let sourceLocation = "";
+    let hasGitSource = false;
+    let createdAssignmentId = 0;
     try {
       await client.query("BEGIN");
       const project = await client.query(
-      `SELECT p.id, p.code, p.tech_lead_id, p.source_type, m.code AS module_code, m.name AS module_name
+      `SELECT p.id, p.code, p.tech_lead_id, p.source_type, p.source_location, m.code AS module_code, m.name AS module_name
            FROM projects p LEFT JOIN modules m ON m.id = $2 AND m.project_id = p.id AND m.is_active = TRUE
           WHERE p.id = $1 AND p.is_active = TRUE AND p.tech_lead_id = $3`,
         [projectId, moduleId, lead.id],
@@ -65,6 +70,8 @@ export async function createTestingAssignmentAction(_prev: ActionState, formData
       if (!project.rows[0] || (moduleId !== null && !project.rows[0].module_code)) {
         throw new ValidationError("Project or module not found in your team.");
       }
+      sourceLocation = String(project.rows[0].source_location ?? "");
+      hasGitSource = String(project.rows[0].source_type) === "GIT";
       const tester = await client.query(
         `SELECT id, name FROM users
           WHERE id = $1 AND is_active = TRUE AND removed_at IS NULL
@@ -81,6 +88,7 @@ export async function createTestingAssignmentAction(_prev: ActionState, formData
         [projectId, moduleId, scope, testerId, lead.id, types, instructions, dueDate],
       );
       const assignmentId = Number(inserted.rows[0].id);
+      createdAssignmentId = assignmentId;
       const branchName = `${QA_TEST_BRANCH}/assignment-${assignmentId}`;
       await client.query("UPDATE testing_assignments SET branch_name = $2 WHERE id = $1", [assignmentId, branchName]);
       if (project.rows[0].source_type === "GIT") {
@@ -108,6 +116,20 @@ export async function createTestingAssignmentAction(_prev: ActionState, formData
       throw error;
     } finally {
       client.release();
+    }
+
+    if (hasGitSource && sourceLocation) {
+      try {
+        const repo = parseAndValidateRepoUrl(sourceLocation);
+        if (repo.provider === "github") {
+          await provisionGithubRepoForTestHub(repo, projectId);
+          await ensureGithubTestingAssignmentBranch(repo, createdAssignmentId);
+        }
+      } catch (branchError) {
+        const detail = branchError instanceof Error ? branchError.message : "GitHub branch setup failed.";
+        revalidate(projectId);
+        return actionSuccess(`Testing assignment created, but GitHub could not prepare its branch: ${detail}`);
+      }
     }
 
     revalidate(projectId);
