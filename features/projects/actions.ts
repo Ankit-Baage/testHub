@@ -19,6 +19,7 @@ import { actionFailure, actionSuccess, type ActionState } from "../../lib/action
 import { parseProjectSource } from "../../lib/projects/source";
 import { parseAndValidateRepoUrl } from "../../lib/repo-runs/git";
 import { provisionGithubRepoForTestHub } from "../../lib/repo-runs/github-ci-setup";
+import { ensureGithubTestingAssignmentBranch } from "../../lib/repo-runs/github-qa-branch";
 import {
   parsePositiveId,
   parseEnum,
@@ -181,6 +182,15 @@ export async function setupProjectGithubCiAction(_prev: ActionState, formData: F
     if (repo.provider !== "github") return actionFailure("Automatic TestHub setup currently supports GitHub.com repositories.");
 
     await provisionGithubRepoForTestHub(repo, projectId);
+    const assignments = await pool.query(
+      `SELECT id FROM testing_assignments
+        WHERE project_id = $1 AND is_active = TRUE
+        ORDER BY id ASC`,
+      [projectId],
+    );
+    for (const assignment of assignments.rows) {
+      await ensureGithubTestingAssignmentBranch(repo, Number(assignment.id));
+    }
     await pool.query(
       `INSERT INTO ci_webhook_configs (project_id, source_name, allowed_events, is_enabled, created_by)
        VALUES ($1, 'github-actions', ARRAY['RUN_COMPLETED','RUN_FAILED']::text[], TRUE, $2)
