@@ -13,7 +13,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   /* config options here */
-  deploymentId: process.env.NEXT_DEPLOYMENT_ID ?? process.env.VERCEL_GIT_COMMIT_SHA ?? "dev",
+  deploymentId: (process.env.NEXT_DEPLOYMENT_ID ?? process.env.VERCEL_GIT_COMMIT_SHA ?? "dev").slice(0, 32),
   poweredByHeader: false,
   allowedDevOrigins: ["127.0.0.1", "localhost", "192.168.29.19"],
   experimental: {
