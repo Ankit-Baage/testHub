@@ -1,4 +1,13 @@
 import type { NextConfig } from "next";
+import { createHash } from "node:crypto";
+
+const deploymentIdentity =
+  process.env.VERCEL_URL ??
+  process.env.NEXT_DEPLOYMENT_ID ??
+  process.env.VERCEL_GIT_COMMIT_SHA ??
+  process.env.NEXT_BUILD_ID ??
+  "dev";
+const deploymentId = createHash("sha256").update(deploymentIdentity).digest("hex").slice(0, 32);
 
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
@@ -13,7 +22,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   /* config options here */
-  deploymentId: (process.env.NEXT_DEPLOYMENT_ID ?? process.env.VERCEL_GIT_COMMIT_SHA ?? "dev").slice(0, 32),
+  deploymentId,
   poweredByHeader: false,
   allowedDevOrigins: ["127.0.0.1", "localhost", "192.168.29.19"],
   experimental: {
