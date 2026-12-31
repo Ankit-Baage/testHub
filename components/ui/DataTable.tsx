@@ -54,6 +54,8 @@ type Props<TData extends RowData> = {
   caption?: string;
   enableSearch?: boolean;
   className?: string;
+  bare?: boolean;
+  getRowLabel?: (row: TData) => string;
 };
 
 /** Tailwind-styled TanStack Table v9 with animated sorting, search, loading, and empty states. */
@@ -72,6 +74,8 @@ export function DataTable<TData extends RowData>({
   caption,
   enableSearch = true,
   className = "",
+  bare = false,
+  getRowLabel,
 }: Props<TData>) {
   const [sorting, setSorting] = useState<SortingState>([]);
   const [globalFilter, setGlobalFilter] = useState("");
@@ -92,7 +96,7 @@ export function DataTable<TData extends RowData>({
   const headerGroups = table.getHeaderGroups();
 
   return (
-    <div className={`ui-card overflow-hidden ${className}`}>
+    <div className={`${bare ? "" : "ui-card overflow-hidden"} ${className}`.trim()}>
       {(enableSearch || toolbar) && (
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-line bg-surface-2/60 px-4 py-3">
           {enableSearch ? (
@@ -142,7 +146,7 @@ export function DataTable<TData extends RowData>({
                     const canSort = header.column.getCanSort();
                     const sortDir = header.column.getIsSorted();
                     return (
-                      <th key={header.id} scope="col" className="ui-th whitespace-nowrap text-center">
+                      <th key={header.id} scope="col" className="ui-th whitespace-nowrap text-left">
                         {header.isPlaceholder ? null : canSort ? (
                           <button
                             type="button"
@@ -180,7 +184,7 @@ export function DataTable<TData extends RowData>({
                   key={row.id}
                   className={`ui-row${rowHref ? " cursor-pointer focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-brand" : ""}`}
                   tabIndex={rowHref ? 0 : undefined}
-                  aria-label={rowHref ? "Open run details" : undefined}
+                  aria-label={rowHref ? (getRowLabel?.(row.original) ?? "Open row details") : undefined}
                   onClick={rowHref ? (event) => {
                     const target = event.target;
                     if (target instanceof Element && target.closest("a, button, input, select, textarea")) return;
@@ -195,7 +199,7 @@ export function DataTable<TData extends RowData>({
                   } : undefined}
                 >
                   {row.getAllCells().map((cell) => (
-                    <td key={cell.id} className="ui-td text-center">
+                    <td key={cell.id} className="ui-td text-left">
                       <table.FlexRender cell={cell} />
                     </td>
                   ))}

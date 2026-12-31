@@ -6,6 +6,7 @@ import { PageHeader } from "../../../../components/ui/PageHeader";
 import { ConnectivityFallback } from "../../../../components/ui/ConnectivityFallback";
 import { Collapsible } from "../../../../components/ui/Collapsible";
 import { StatusBadge } from "../../../../components/ui/StatusBadge";
+import { RecordTable } from "../../../../components/ui/RecordTable";
 import { listModuleChangeHistory, listProjectChangeHistory, type ProjectChangeHistoryRow } from "../../../../lib/data/activity";
 import { requireUser } from "../../../../lib/auth/session";
 import { isAdmin, isTechLead, roles } from "../../../../config/auth";
@@ -19,8 +20,7 @@ import { ActionForm } from "../../../../components/ui/ActionForm";
 import { RepoCloneButton } from "../../../../components/ui/RepoCloneButton";
 import { ProjectEditModal } from "../../../../modules/lead/projects/ProjectEditModal";
 import { ModuleCreateModal } from "../../../../modules/lead/projects/ModuleCreateModal";
-import { ModuleEditModal } from "../../../../modules/lead/projects/ModuleEditModal";
-import { ModuleAssignModal } from "../../../../modules/lead/projects/ModuleAssignModal";
+import { ProjectModulesTable } from "../../../../modules/lead/projects/ProjectModulesTable";
 import { projectSourceHref } from "../../../../lib/projects/source";
 import { formatDurationMs } from "../../../../lib/repo-runs/plan";
 import { startRepoRunAction } from "../../../../features/repo-runs/actions";
@@ -87,37 +87,27 @@ function historyTime(value: Date): string {
 }
 
 function ChangeHistoryPanel({ title, rows, moduleNames }: { title: string; rows: ProjectChangeHistoryRow[]; moduleNames?: Map<number, string> }) {
+  const tableRows = rows.map((entry) => ({
+    id: entry.id,
+    module: String(entry.details.moduleName ?? entry.details.name ?? "") || (entry.entityId ? moduleNames?.get(entry.entityId) : "") || "Module",
+    when: historyTime(entry.createdAt),
+    change: historyActionLabels[entry.action] ?? formatStatus(entry.action),
+    details: historyDetails(entry),
+    changedBy: entry.actorName,
+  }));
+  const columns = [
+    ...(moduleNames ? [{ key: "module", header: "Module", kind: "text" as const }] : []),
+    { key: "when", header: "When", kind: "datetime" as const },
+    { key: "change", header: "Change" },
+    { key: "details", header: "Details", kind: "muted" as const },
+    { key: "changedBy", header: "Changed by" },
+  ];
   return <section className="ui-card overflow-hidden">
     <header className="border-b border-line px-4 py-4 sm:px-5">
       <h2 className="text-base font-bold text-ink">{title}</h2>
       <p className="mt-1 text-sm text-muted">A history of changes and assignments on this project.</p>
     </header>
-    {rows.length === 0 ? <p className="p-5 text-sm text-muted">No changes recorded yet.</p> : <>
-      <div className="hidden overflow-x-auto md:block">
-        <table className="ui-table">
-          <thead className="text-muted"><tr>{moduleNames && <th className="py-3 pl-4 pr-4 text-left">Module</th>}<th className={`py-3 pr-4 text-left ${moduleNames ? "" : "pl-4"}`}>When</th><th className="py-3 pr-4 text-left">Change</th><th className="py-3 pr-4 text-left">Details</th><th className="py-3 pr-4 text-left">Changed by</th></tr></thead>
-          <tbody>{rows.map((entry) => {
-            const moduleName = moduleNames && (String(entry.details.moduleName ?? entry.details.name ?? "") || (entry.entityId ? moduleNames.get(entry.entityId) : "") || "Module");
-            return <tr key={entry.id} className="border-t align-top">
-              {moduleNames && <td className="py-3 pl-4 pr-4 text-sm font-medium text-ink">{moduleName}</td>}
-              <td className={`whitespace-nowrap py-3 pr-4 text-xs text-muted ${moduleNames ? "" : "pl-4"}`}>{historyTime(entry.createdAt)}</td>
-              <td className="py-3 pr-4 text-sm font-semibold text-ink">{historyActionLabels[entry.action] ?? formatStatus(entry.action)}</td>
-              <td className="max-w-sm py-3 pr-4 text-sm text-muted">{historyDetails(entry)}</td>
-              <td className="whitespace-nowrap py-3 pr-4 text-sm text-ink">{entry.actorName}</td>
-            </tr>;
-          })}</tbody>
-        </table>
-      </div>
-      <div className="grid gap-3 p-3 md:hidden">{rows.map((entry) => {
-        const moduleName = moduleNames && (String(entry.details.moduleName ?? entry.details.name ?? "") || (entry.entityId ? moduleNames.get(entry.entityId) : "") || "Module");
-        return <article key={entry.id} className="rounded-2xl border border-line bg-surface p-4">
-          <div className="flex items-start justify-between gap-3"><h3 className="text-sm font-semibold text-ink">{historyActionLabels[entry.action] ?? formatStatus(entry.action)}</h3><time className="shrink-0 text-[11px] text-muted">{historyTime(entry.createdAt)}</time></div>
-          {moduleName && <p className="mt-1 text-xs font-medium text-brand">{moduleName}</p>}
-          <p className="mt-2 text-sm text-muted">{historyDetails(entry)}</p>
-          <p className="mt-3 border-t border-line pt-2 text-xs text-muted">Changed by <span className="font-semibold text-ink">{entry.actorName}</span></p>
-        </article>;
-      })}</div>
-    </>}
+    {rows.length === 0 ? <p className="p-5 text-sm text-muted">No changes recorded yet.</p> : <RecordTable bare caption={title} rows={tableRows} columns={columns} emptyTitle="No changes recorded yet" />}
   </section>;
 }
 
@@ -278,61 +268,30 @@ async function ProjectDetailContent({ params }: Props) {
         </header>
       {modules.length === 0 ? (
           <p className="p-5 text-sm text-muted">{admin || canAssign ? "No modules have been added to this project yet." : "No modules assigned to you in this project."}</p>
-        ) : <>
-          <div className="hidden overflow-x-auto md:block">
-            <table className="ui-table">
-              <thead className="text-muted">
-                <tr><th className="py-3 pl-4 pr-4 text-left">Module</th><th className="py-3 pr-4 text-left">Phase</th><th className="py-3 pr-4 text-left">Created</th><th className="py-3 pr-4 text-left">Completed</th><th className="py-3 pr-4 text-left">Status</th><th className="py-3 pr-4 text-left">Assigned To</th>{(canAssign || (admin && project.sourceLocation)) && <th className="py-3 pl-2 pr-4 text-right">Actions</th>}</tr>
-              </thead>
-              <tbody>
-                {modules.map((mod) => {
-                  const summary = moduleAssignmentSummary.get(mod.id);
-                  const moduleTesters = testingAssigneesByModule.get(mod.id) ?? [];
-                  const assignedNames = moduleTesters.length ? moduleTesters : summary?.assignees ?? [];
-                  const hasTestAssignment = moduleTesters.length > 0;
-                  return <tr key={mod.id} className="border-t align-top">
-                    <td className="py-3 pl-4 pr-4"><div className="font-semibold text-ink">{mod.name}</div><div className="mt-0.5 font-mono text-xs text-muted">{mod.code}</div>{mod.description && <p className="mt-1 max-w-sm text-xs text-muted">{mod.description}</p>}</td>
-                    <td className="py-3 pr-4 text-sm text-ink">{modulePhaseLabels[mod.phase] ?? mod.phase}</td>
-                    <td className="whitespace-nowrap py-3 pr-4 text-sm text-muted">{mod.createdAt.toISOString().slice(0, 10)}</td>
-                    <td className="whitespace-nowrap py-3 pr-4 text-sm text-muted">{summary?.completedAt?.toISOString().slice(0, 10) ?? "—"}</td>
-                    <td className="py-3 pr-4"><StatusBadge value={mod.isActive ? "ACTIVE" : "INACTIVE"} label={mod.isActive ? "Active" : "Inactive"} /></td>
-                    <td className="py-3 pr-4 text-sm text-ink">{assignedNames.length ? assignedNames.join(", ") : "Not assigned"}</td>
-                    {(canAssign || (admin && project.sourceLocation)) && <td className="py-3 pr-4 text-right"><div className="flex flex-wrap justify-end gap-2">
-                      {canAssign && mod.isActive && <><ModuleEditModal module={{ id: mod.id, projectId: project.id, name: mod.name, code: mod.code, description: mod.description, phase: mod.phase }} />{mod.phase === "TESTING" ? <TestingAssignmentCreateModal projects={[{ id: project.id, name: project.name, code: project.code }]} modules={[{ id: mod.id, projectId: project.id, name: mod.name, code: mod.code }]} testers={testingMembers} initialProjectId={project.id} initialModuleId={mod.id} triggerLabel={hasTestAssignment ? "Test Assigned" : "Assign testing"} /> : <ModuleAssignModal projectId={project.id} module={{ id: mod.id, name: mod.name, code: mod.code }} members={assignableMembers} />}</>}
-                      {(canAssign || admin) && project.sourceLocation && mod.isActive && <ActionForm action={startRepoRunAction} submitLabel="Run module test" pendingLabel="Starting..." size="sm" className="inline-flex">
-                        <input type="hidden" name="projectId" value={project.id} />
-                        <input type="hidden" name="moduleId" value={mod.id} />
-                        <input type="hidden" name="sourceType" value={project.sourceType ?? "GIT"} />
-                        {project.sourceType === "LOCAL" ? <input type="hidden" name="localPath" value={project.sourceLocation} /> : <><input type="hidden" name="repoUrl" value={project.sourceLocation} /><input type="hidden" name="branch" value="qa/tests" /><input type="hidden" name="defaultBranch" value="main" /></>}
-                      </ActionForm>}
-                    </div></td>}
-                  </tr>;
-                })}
-              </tbody>
-            </table>
-          </div>
-          <div className="grid gap-3 p-3 md:hidden">
-            {modules.map((mod) => {
-              const summary = moduleAssignmentSummary.get(mod.id);
-              const moduleTesters = testingAssigneesByModule.get(mod.id) ?? [];
-              const assignedNames = moduleTesters.length ? moduleTesters : summary?.assignees ?? [];
-              const hasTestAssignment = moduleTesters.length > 0;
-              return <article key={mod.id} className="rounded-2xl border border-line bg-surface p-4">
-                <div className="flex items-start justify-between gap-3"><div className="min-w-0"><h3 className="truncate text-sm font-semibold text-ink">{mod.name}</h3><p className="mt-0.5 font-mono text-xs text-muted">{mod.code}</p><p className="mt-1 text-xs font-medium text-brand">{modulePhaseLabels[mod.phase] ?? mod.phase}</p></div><StatusBadge value={mod.isActive ? "ACTIVE" : "INACTIVE"} label={mod.isActive ? "Active" : "Inactive"} /></div>
-                {mod.description && <p className="mt-2 text-sm text-muted">{mod.description}</p>}
-                <dl className="mt-4 grid grid-cols-2 gap-3 text-xs">
-                  <div><dt className="font-semibold uppercase tracking-wide text-muted">Created</dt><dd className="mt-1 text-sm text-ink">{mod.createdAt.toISOString().slice(0, 10)}</dd></div>
-                  <div><dt className="font-semibold uppercase tracking-wide text-muted">Completed</dt><dd className="mt-1 text-sm text-ink">{summary?.completedAt?.toISOString().slice(0, 10) ?? "—"}</dd></div>
-                  <div className="col-span-2"><dt className="font-semibold uppercase tracking-wide text-muted">Assigned To</dt><dd className="mt-1 text-sm text-ink">{assignedNames.length ? assignedNames.join(", ") : "Not assigned"}</dd></div>
-                </dl>
-                {(canAssign || (admin && project.sourceLocation)) && <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-3">
-                  {canAssign && mod.isActive && <><ModuleEditModal module={{ id: mod.id, projectId: project.id, name: mod.name, code: mod.code, description: mod.description, phase: mod.phase }} />{mod.phase === "TESTING" ? <TestingAssignmentCreateModal projects={[{ id: project.id, name: project.name, code: project.code }]} modules={[{ id: mod.id, projectId: project.id, name: mod.name, code: mod.code }]} testers={testingMembers} initialProjectId={project.id} initialModuleId={mod.id} triggerLabel={hasTestAssignment ? "Test Assigned" : "Assign testing"} /> : <ModuleAssignModal projectId={project.id} module={{ id: mod.id, name: mod.name, code: mod.code }} members={assignableMembers} />}</>}
-                  {(canAssign || admin) && project.sourceLocation && mod.isActive && <ActionForm action={startRepoRunAction} submitLabel="Run module test" pendingLabel="Starting..." size="sm" className="w-full"><input type="hidden" name="projectId" value={project.id} /><input type="hidden" name="moduleId" value={mod.id} /><input type="hidden" name="sourceType" value={project.sourceType ?? "GIT"} />{project.sourceType === "LOCAL" ? <input type="hidden" name="localPath" value={project.sourceLocation} /> : <><input type="hidden" name="repoUrl" value={project.sourceLocation} /><input type="hidden" name="branch" value="qa/tests" /><input type="hidden" name="defaultBranch" value="main" /></>}</ActionForm>}
-                </div>}
-              </article>;
-            })}
-          </div>
-        </>}
+        ) : <ProjectModulesTable
+          project={{ id: project.id, name: project.name, code: project.code, sourceType: project.sourceType, sourceLocation: project.sourceLocation }}
+          modules={modules.map((mod) => {
+            const summary = moduleAssignmentSummary.get(mod.id);
+            const moduleTesters = testingAssigneesByModule.get(mod.id) ?? [];
+            return {
+              id: mod.id,
+              projectId: project.id,
+              name: mod.name,
+              code: mod.code,
+              description: mod.description ?? "",
+              phase: mod.phase,
+              isActive: mod.isActive,
+              createdAt: mod.createdAt.toISOString().slice(0, 10),
+              completedAt: summary?.completedAt?.toISOString().slice(0, 10) ?? "",
+              assignedNames: moduleTesters.length ? moduleTesters : summary?.assignees ?? [],
+              hasTestAssignment: moduleTesters.length > 0,
+            };
+          })}
+          canAssign={canAssign}
+          admin={admin}
+          members={assignableMembers}
+          testers={testingMembers}
+        />}
       </section>
 
       <TestingReportsPanel assignments={testingAssignments} publishedReports={publishedTestingReports} />

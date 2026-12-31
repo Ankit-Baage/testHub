@@ -5,6 +5,7 @@ import { FileText } from "lucide-react";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import { PageSkeleton } from "../../../../components/ui/PageSkeleton";
 import { StatusBadge } from "../../../../components/ui/StatusBadge";
+import { ReportSourceTable } from "../../../../components/ui/ReportSourceTable";
 import { requireUser } from "../../../../lib/auth/session";
 import { isAdmin, isTechLead } from "../../../../config/auth";
 import {
@@ -125,20 +126,15 @@ async function ReportDetailContent({ params, searchParams }: Props) {
       <section className="ui-card p-4">
         <h2 className="font-medium">Included manual executions</h2>
         {versionExecutions.length === 0 ? <p className="mt-3 text-sm text-muted">No manual executions included.</p> : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="ui-table">
-              <thead className="text-muted"><tr><th className="py-2 pr-4">Case</th><th className="py-2 pr-4">Status</th><th className="py-2 pr-4">Tester</th><th className="py-2">Completed</th></tr></thead>
-              <tbody>
-                {versionExecutions.map((e) => (
-                  <tr key={e.id} className="border-t">
-                    <td className="py-2 pr-4"><Link href={`/test-cases/${e.testCaseId}`} className="underline">#{e.testCaseId} {e.caseTitle}</Link></td>
-                    <td className="py-2 pr-4"><StatusBadge value={e.status} /></td>
-                    <td className="py-2 pr-4">{e.testerName}</td>
-                    <td className="py-2 text-muted">{e.completedAt ? e.completedAt.toISOString().slice(0, 19).replace("T", " ") : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="mt-3 overflow-hidden rounded-xl border border-line">
+            <ReportSourceTable mode="manual" rows={versionExecutions.map((e) => ({
+              id: e.id,
+              label: `#${e.testCaseId} ${e.caseTitle}`,
+              href: `/test-cases/${e.testCaseId}`,
+              status: e.status,
+              detail: e.completedAt ? e.completedAt.toISOString().slice(0, 19).replace("T", " ") : "—",
+              auxiliary: e.testerName,
+            }))} />
           </div>
         )}
       </section>
@@ -146,20 +142,15 @@ async function ReportDetailContent({ params, searchParams }: Props) {
       <section className="ui-card p-4">
         <h2 className="font-medium">Included automated runs</h2>
         {versionRuns.length === 0 ? <p className="mt-3 text-sm text-muted">No automated runs included.</p> : (
-          <div className="mt-3 overflow-x-auto">
-            <table className="ui-table">
-              <thead className="text-muted"><tr><th className="py-2 pr-4">Run</th><th className="py-2 pr-4">Status</th><th className="py-2 pr-4">Command</th><th className="py-2">Finished</th></tr></thead>
-              <tbody>
-                {versionRuns.map((r) => (
-                  <tr key={r.id} className="border-t">
-                    <td className="py-2 pr-4"><Link href={`/runs/${r.id}`} className="underline">#{r.id} {r.name}</Link></td>
-                    <td className="py-2 pr-4"><StatusBadge value={r.status} /></td>
-                    <td className="py-2 pr-4 text-muted">{r.commandLabel || "—"}</td>
-                    <td className="py-2 text-muted">{r.finishedAt ? r.finishedAt.toISOString().slice(0, 19).replace("T", " ") : "—"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+          <div className="mt-3 overflow-hidden rounded-xl border border-line">
+            <ReportSourceTable mode="automated" rows={versionRuns.map((r) => ({
+              id: r.id,
+              label: `#${r.id} ${r.name}`,
+              href: `/runs/${r.id}`,
+              status: r.status,
+              detail: r.commandLabel || "—",
+              auxiliary: r.finishedAt ? r.finishedAt.toISOString().slice(0, 19).replace("T", " ") : "—",
+            }))} />
           </div>
         )}
       </section>
@@ -232,20 +223,14 @@ async function ReportDetailContent({ params, searchParams }: Props) {
             <div>
               <h3 className="text-sm font-medium">Manual executions (select for this version)</h3>
               {eligibleExecutions.length === 0 ? <p className="mt-2 text-sm text-muted">No eligible final manual executions found.</p> : (
-                <div className="mt-2 max-h-64 overflow-auto rounded border">
-                  <table className="ui-table">
-                    <thead className="bg-soft text-muted"><tr><th className="px-3 py-2">Include</th><th className="px-3 py-2">Case</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Completed</th></tr></thead>
-                    <tbody>
-                      {eligibleExecutions.map((e) => (
-                        <tr key={e.id} className="border-t">
-                          <td className="px-3 py-2"><input type="checkbox" name="manualExecutionIds" value={e.id} defaultChecked={selectedManualIds.has(e.id)} /></td>
-                          <td className="px-3 py-2">#{e.testCaseId} {e.caseTitle}</td>
-                          <td className="px-3 py-2"><StatusBadge value={e.status} /></td>
-                          <td className="px-3 py-2 text-muted">{e.completedAt ? e.completedAt.toISOString().slice(0, 19).replace("T", " ") : "—"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="mt-2 max-h-64 overflow-auto rounded-xl border border-line">
+                  <ReportSourceTable mode="manual" fieldName="manualExecutionIds" selectable rows={eligibleExecutions.map((e) => ({
+                    id: e.id,
+                    label: `#${e.testCaseId} ${e.caseTitle}`,
+                    status: e.status,
+                    detail: e.completedAt ? e.completedAt.toISOString().slice(0, 19).replace("T", " ") : "—",
+                    checked: selectedManualIds.has(e.id),
+                  }))} />
                 </div>
               )}
             </div>
@@ -253,20 +238,14 @@ async function ReportDetailContent({ params, searchParams }: Props) {
             <div>
               <h3 className="text-sm font-medium">Automated runs (select for this version)</h3>
               {eligibleRuns.length === 0 ? <p className="mt-2 text-sm text-muted">No runs found.</p> : (
-                <div className="mt-2 max-h-64 overflow-auto rounded border">
-                  <table className="ui-table">
-                    <thead className="bg-soft text-muted"><tr><th className="px-3 py-2">Include</th><th className="px-3 py-2">Run</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Command</th></tr></thead>
-                    <tbody>
-                      {eligibleRuns.map((r) => (
-                        <tr key={r.id} className="border-t">
-                          <td className="px-3 py-2"><input type="checkbox" name="runIds" value={r.id} defaultChecked={selectedRunIds.has(r.id)} /></td>
-                          <td className="px-3 py-2">#{r.id} {r.name}</td>
-                          <td className="px-3 py-2"><StatusBadge value={r.status} /></td>
-                          <td className="px-3 py-2 text-muted">{r.commandLabel || "—"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="mt-2 max-h-64 overflow-auto rounded-xl border border-line">
+                  <ReportSourceTable mode="automated" fieldName="runIds" selectable rows={eligibleRuns.map((r) => ({
+                    id: r.id,
+                    label: `#${r.id} ${r.name}`,
+                    status: r.status,
+                    detail: r.commandLabel || "—",
+                    checked: selectedRunIds.has(r.id),
+                  }))} />
                 </div>
               )}
             </div>

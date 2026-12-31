@@ -14,7 +14,7 @@ export type RecordRow = Record<string, string | number | boolean | null | undefi
 export type RecordColumn = {
   key: string;
   header: string;
-  kind?: "text" | "muted" | "mono" | "status" | "badge" | "link" | "datetime";
+  kind?: "text" | "muted" | "mono" | "status" | "badge" | "link" | "external-link" | "datetime";
   /** URL template with {field} placeholders, e.g. "/reports/{id}". */
   href?: string;
   /** When set, the link renders only if this row field is truthy. */
@@ -74,6 +74,11 @@ function buildColumns(columns: RecordColumn[]): UiColumnDef<RecordRow>[] {
             </div>
           );
         }
+        if (col.kind === "external-link" && col.href) {
+          if (col.hrefKey && !row[col.hrefKey]) return <span className="text-muted">—</span>;
+          const href = col.hrefKey ? String(row[col.hrefKey]) : interpolate(col.href, row);
+          return <a href={href} target="_blank" rel="noreferrer noopener" className="ui-link inline-flex items-center gap-1 font-medium">{display}</a>;
+        }
         const style =
           col.kind === "mono"
             ? "font-mono text-xs text-ink/85"
@@ -103,6 +108,8 @@ type Props = {
   emptyTitle?: string;
   emptyDescription?: string;
   caption?: string;
+  bare?: boolean;
+  enableSearch?: boolean;
 };
 
 /** Declarative TanStack Table for server-rendered list pages. */
@@ -113,6 +120,8 @@ export function RecordTable({
   emptyTitle = "No records yet",
   emptyDescription,
   caption,
+  bare,
+  enableSearch,
 }: Props) {
   const tanstackColumns = useMemo(() => buildColumns(columns), [columns]);
   return (
@@ -123,7 +132,8 @@ export function RecordTable({
       emptyTitle={emptyTitle}
       emptyDescription={emptyDescription}
       caption={caption}
-      enableSearch={rows.length > 0}
+      enableSearch={enableSearch ?? rows.length > 0}
+      bare={bare}
     />
   );
 }

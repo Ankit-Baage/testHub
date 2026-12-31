@@ -2,8 +2,8 @@
 import { Suspense } from "react";
 import { Activity, FolderKanban, Users, Workflow } from "lucide-react";
 import { StatCard } from "../../../components/ui/StatCard";
+import { RecordTable } from "../../../components/ui/RecordTable";
 import { ProjectsOverviewCard } from "../../../components/dashboard/ProjectsOverviewCard";
-import { StatusBadge } from "../../../components/ui/StatusBadge";
 import { requireAdmin } from "../../../lib/auth/session";
 import { getUserProfileById } from "../../../lib/auth/users";
 import { listAllUsers } from "../../../lib/data/team";
@@ -101,26 +101,12 @@ async function AdminDashboardContent() {
         </div>
         {leads.length === 0 ? (
           <p className="p-5 text-sm text-muted">No Tech Leads have been added yet.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="ui-table">
-              <thead className="bg-soft text-left text-muted">
-                <tr><th className="px-4 py-3">Tech Lead</th><th className="px-4 py-3">Status</th><th className="px-4 py-3">Team</th><th className="px-4 py-3">Projects</th><th className="px-4 py-3">Open work</th></tr>
-              </thead>
-              <tbody>
-                {leads.map((lead) => (
-                  <tr key={lead.id} className="border-t">
-                    <td className="px-4 py-3"><Link href={`/team/${lead.id}`} className="font-semibold text-ink no-underline hover:text-brand">{lead.name}</Link></td>
-                    <td className="px-4 py-3"><StatusBadge value={lead.isActive ? "ACTIVE" : "INACTIVE"} /></td>
-                    <td className="px-4 py-3 text-sm">{lead.activeMemberCount} active <span className="text-muted">/ {lead.memberCount} total</span></td>
-                    <td className="px-4 py-3 text-sm tabular-nums">{lead.projectCount}</td>
-                    <td className="px-4 py-3 text-sm tabular-nums">{lead.activeAssignmentCount}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        ) : <RecordTable
+          bare
+          caption="Tech Lead overview"
+          rows={leads.map((lead) => ({ id: lead.id, name: lead.name, status: lead.isActive ? "ACTIVE" : "INACTIVE", team: `${lead.activeMemberCount} active / ${lead.memberCount} total`, projects: lead.projectCount, openWork: lead.activeAssignmentCount }))}
+          columns={[{ key: "name", header: "Tech Lead", kind: "link", href: "/team/{id}" }, { key: "status", header: "Status", kind: "status" }, { key: "team", header: "Team" }, { key: "projects", header: "Projects", kind: "mono" }, { key: "openWork", header: "Open work", kind: "mono" }]}
+        />}
       </section>
 
       <section className="ui-card overflow-hidden">
@@ -133,26 +119,12 @@ async function AdminDashboardContent() {
         </div>
         {workItems.length === 0 ? (
           <p className="p-5 text-sm text-muted">No active assignments are available to review.</p>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="ui-table">
-              <thead className="bg-soft text-left text-muted">
-                <tr><th className="px-4 py-3">Project / module</th><th className="px-4 py-3">Tech Lead</th><th className="px-4 py-3">Assigned member</th><th className="px-4 py-3">Assignment</th><th className="px-4 py-3">Latest run</th></tr>
-              </thead>
-              <tbody>
-                {workItems.slice(0, 8).map((item) => (
-                  <tr key={item.id} className="border-t">
-                    <td className="px-4 py-3"><Link href={`/projects/${item.projectId}`} className="font-semibold text-ink no-underline hover:text-brand">{item.projectName}</Link><div className="text-xs text-muted">{item.moduleName} ({item.moduleCode})</div></td>
-                    <td className="px-4 py-3 text-sm">{item.techLeadName || "Unassigned"}</td>
-                    <td className="px-4 py-3 text-sm">{item.assigneeName}</td>
-                    <td className="px-4 py-3"><StatusBadge value={item.status} /></td>
-                    <td className="px-4 py-3 text-sm">{item.latestRunId ? <><Link href={`/runs/${item.latestRunId}`} className="ui-link">Run #{item.latestRunId}</Link><div className="mt-1"><StatusBadge value={item.latestRunStatus || "UNKNOWN"} /></div></> : <span className="text-muted">No run yet</span>}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
+        ) : <RecordTable
+          bare
+          caption="Current team work"
+          rows={workItems.slice(0, 8).map((item) => ({ id: item.id, projectId: item.projectId, projectName: item.projectName, module: `${item.moduleName} (${item.moduleCode})`, techLead: item.techLeadName || "Unassigned", member: item.assigneeName, status: item.status, runId: item.latestRunId ?? "", hasRun: item.latestRunId !== null, runLabel: item.latestRunId ? `Run #${item.latestRunId}` : "No run yet", runStatus: item.latestRunStatus || "" }))}
+          columns={[{ key: "projectName", header: "Project / module", kind: "link", href: "/projects/{projectId}", subKey: "module" }, { key: "techLead", header: "Tech Lead" }, { key: "member", header: "Assigned member" }, { key: "status", header: "Assignment", kind: "status" }, { key: "runLabel", header: "Latest run", kind: "link", href: "/runs/{runId}", hrefKey: "hasRun", subKey: "runStatus" }]}
+        />}
       </section>
     </main>
   );

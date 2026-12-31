@@ -1,15 +1,56 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { ArrowRight, ClipboardList } from "lucide-react";
+import { ArrowRight, ClipboardCheck, ClipboardList } from "lucide-react";
 import { PageHeader } from "../../../components/ui/PageHeader";
 import { ConnectivityFallback } from "../../../components/ui/ConnectivityFallback";
 import { StatusBadge } from "../../../components/ui/StatusBadge";
+import { RecordTable } from "../../../components/ui/RecordTable";
 import { requireUser } from "../../../lib/auth/session";
 import { listOrganizationWorkItems } from "../../../lib/data/assignments";
 import { isAdmin, isTechLead, roles } from "../../../config/auth";
 import { LeadDashboard } from "../../../modules/lead/dashboard/LeadDashboard";
 import { listTestingAssignmentsForUser } from "../../../lib/data/testing-assignments";
 import { TestingAssignmentsPanel } from "../../../features/testing-assignments/TestingAssignmentsPanel";
+import type { TestingAssignmentRow } from "../../../lib/data/testing-assignments";
+import { formatStatus } from "../../../lib/data/types";
+
+function LeadTestingAssignmentsSummary({ assignments }: { assignments: TestingAssignmentRow[] }) {
+  const latest = assignments.reduce<TestingAssignmentRow | null>((current, assignment) => {
+    if (!current) return assignment;
+    return assignment.createdAt.getTime() > current.createdAt.getTime() ? assignment : current;
+  }, null);
+
+  return <section className="ui-card overflow-hidden">
+    <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-5 py-4">
+      <div className="flex items-center gap-3">
+        <span className="grid h-10 w-10 place-items-center rounded-xl bg-brand-soft text-brand"><ClipboardCheck className="h-5 w-5" aria-hidden="true" /></span>
+        <div><h2 className="text-base font-bold text-ink">Team testing assignments</h2><p className="mt-0.5 text-sm text-muted">A quick look at the team&apos;s testing queue.</p></div>
+      </div>
+      <Link href="/testing-assignments" className="ui-btn-secondary min-h-10 px-4 text-sm no-underline">View testing assignments <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
+    </header>
+    <div className="grid gap-4 p-4 sm:p-5 md:grid-cols-[180px_minmax(0,1fr)]">
+      <div className="flex flex-col justify-center rounded-2xl border border-brand/15 bg-brand-soft/35 p-4">
+        <p className="text-xs font-semibold uppercase tracking-wide text-muted">Total team assignments</p>
+        <p className="mt-1 text-3xl font-bold tracking-tight text-ink">{assignments.length}</p>
+        <p className="mt-1 text-xs text-muted">Active testing requests</p>
+      </div>
+      {latest ? <div className="min-w-0 rounded-2xl border border-line p-4 sm:p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Most recent assignment</p>
+            <p className="mt-1.5 truncate text-sm font-bold text-ink">{latest.projectName} <span className="font-mono text-xs font-semibold text-brand">{latest.projectCode}</span></p>
+            <p className="mt-1 truncate text-sm text-muted">{latest.scope === "MODULE" ? <>{latest.moduleName} <span className="font-mono text-xs">{latest.moduleCode}</span></> : "Whole project"}</p>
+          </div>
+          <StatusBadge value={latest.status} label={formatStatus(latest.status)} />
+        </div>
+        <div className="mt-4 flex flex-wrap items-center gap-x-6 gap-y-2 border-t border-line pt-3 text-xs text-muted">
+          <span><span className="font-semibold text-ink">Due date:</span> {latest.dueDate ?? "Not set"}</span>
+          <span><span className="font-semibold text-ink">Assigned tester:</span> {latest.testerName}</span>
+        </div>
+      </div> : <div className="flex min-h-28 items-center rounded-2xl border border-dashed border-line px-4 text-sm text-muted">No testing assignments have been created for your team yet.</div>}
+    </div>
+  </section>;
+}
 
 export const metadata = { title: "Team Work — DevCrew" };
 
@@ -35,16 +76,38 @@ async function TeamWorkContent() {
           <Link href="/projects" className="ui-link inline-flex items-center gap-1 text-sm">Projects <ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
         </header>
         {items.length === 0 ? <p className="p-5 text-sm text-muted">There are no active module assignments in {lead ? "your team" : "the organization"}.</p> : <>
-          <div className="hidden overflow-x-auto md:block"><table className="ui-table">
-            <thead className="bg-soft text-left text-muted"><tr><th className="px-4 py-3">Module / project</th><th className="px-4 py-3">{tester ? "Assigned by" : "Assignee"}</th><th className="px-4 py-3">Assignment</th><th className="px-4 py-3">Latest test run</th><th className="px-4 py-3">Report</th></tr></thead>
-            <tbody>{items.map((item) => <tr key={item.id} className="border-t align-top">
-              <td className="px-4 py-3"><Link href={`/projects/${item.projectId}`} className="font-semibold text-ink no-underline hover:text-brand">{item.moduleName} <span className="font-mono text-xs text-muted">({item.moduleCode})</span></Link><div className="text-xs text-muted">{item.projectName}</div>{item.dueDate && <div className="mt-1 text-xs text-muted">Due {item.dueDate}</div>}</td>
-              <td className="px-4 py-3 text-sm">{tester ? item.assignedByName : item.assigneeName}{!tester && <div className="text-xs text-muted">Assigned by {item.assignedByName}</div>}</td>
-              <td className="px-4 py-3"><StatusBadge value={item.status} /></td>
-              <td className="px-4 py-3 text-sm">{item.latestRunId ? <><Link href={`/runs/${item.latestRunId}`} className="font-medium underline">Run #{item.latestRunId}</Link><div className="mt-1"><StatusBadge value={item.latestRunStatus ?? "UNKNOWN"} /></div>{(item.latestGateStatus || item.latestSuiteStatus) && <div className="mt-1 text-xs text-muted">Gate: {item.latestGateStatus || "—"} · Module tests: {item.latestSuiteStatus || "—"}</div>}{item.latestTestsTotal !== null && <div className="mt-1 text-xs text-muted">{item.latestTestsPassed} passed · {item.latestTestsFailed} failed · {item.latestTestsSkipped} skipped / {item.latestTestsTotal}</div>}{item.latestBranch && <div className="mt-1 max-w-48 truncate font-mono text-xs text-muted">{item.latestBranch} {item.latestCommitSha ? `· ${item.latestCommitSha.slice(0, 8)}` : ""}</div>}</> : <span className="text-sm text-muted">No linked run yet</span>}</td>
-              <td className="px-4 py-3 text-sm">{item.latestPullRequestUrl && <a className="ui-link block" href={item.latestPullRequestUrl} target="_blank" rel="noreferrer">Pull request ↗</a>}{item.latestReportUrl && <a className="ui-link block" href={item.latestReportUrl} target="_blank" rel="noreferrer">CI report ↗</a>}{!item.latestPullRequestUrl && !item.latestReportUrl && <span className="text-muted">—</span>}</td>
-            </tr>)}</tbody>
-          </table></div>
+          <RecordTable
+            bare
+            caption={tester ? "My module assignments" : "Team module assignments"}
+            searchPlaceholder="Search modules, projects, assignees, or status..."
+            rows={items.map((item) => ({
+              id: item.id,
+              projectId: item.projectId,
+              module: `${item.moduleName} (${item.moduleCode})`,
+              project: item.projectName,
+              due: item.dueDate ? `Due ${item.dueDate}` : "",
+              assignee: tester ? item.assignedByName : item.assigneeName,
+              assignmentBy: tester ? "" : `Assigned by ${item.assignedByName}`,
+              status: item.status,
+              runId: item.latestRunId ?? "",
+              hasRun: item.latestRunId !== null,
+              run: item.latestRunId ? `Run #${item.latestRunId}` : "No linked run yet",
+              runStatus: item.latestRunStatus ?? "",
+              runDetails: [item.latestGateStatus ? `Gate: ${item.latestGateStatus}` : "", item.latestSuiteStatus ? `Module tests: ${item.latestSuiteStatus}` : "", item.latestTestsTotal !== null ? `${item.latestTestsPassed} passed · ${item.latestTestsFailed} failed · ${item.latestTestsSkipped} skipped / ${item.latestTestsTotal}` : "", item.latestBranch ? `${item.latestBranch}${item.latestCommitSha ? ` · ${item.latestCommitSha.slice(0, 8)}` : ""}` : ""].filter(Boolean).join(" · "),
+              pullRequestUrl: item.latestPullRequestUrl,
+              reportUrl: item.latestReportUrl,
+            }))}
+            columns={[
+              { key: "module", header: "Module / project", kind: "link", href: "/projects/{projectId}", subKey: "project" },
+              { key: "due", header: "Due", kind: "muted" },
+              { key: "assignee", header: tester ? "Assigned by" : "Assignee", subKey: "assignmentBy" },
+              { key: "status", header: "Assignment", kind: "status" },
+              { key: "run", header: "Latest test run", kind: "link", href: "/runs/{runId}", hrefKey: "hasRun", subKey: "runStatus" },
+              { key: "runDetails", header: "Run details", kind: "muted" },
+              { key: "pullRequestUrl", header: "Pull request", kind: "external-link", href: "{pullRequestUrl}", hrefKey: "pullRequestUrl" },
+              { key: "reportUrl", header: "CI report", kind: "external-link", href: "{reportUrl}", hrefKey: "reportUrl" },
+            ]}
+          />
           <div className="grid gap-3 p-3 md:hidden">{items.map((item) => <article key={item.id} className="rounded-2xl border border-line bg-surface p-4">
             <div className="flex items-start justify-between gap-3"><div className="min-w-0"><Link href={`/projects/${item.projectId}`} className="block truncate text-sm font-semibold text-ink no-underline hover:text-brand">{item.moduleName} <span className="font-mono text-xs text-muted">({item.moduleCode})</span></Link><p className="mt-1 truncate text-xs text-muted">{item.projectName}</p></div><StatusBadge value={item.status} /></div>
             <dl className="mt-3 grid grid-cols-2 gap-3 text-xs"><div><dt className="font-semibold uppercase tracking-wide text-muted">{tester ? "Assigned by" : "Assignee"}</dt><dd className="mt-1 text-sm text-ink">{tester ? item.assignedByName : item.assigneeName}</dd></div><div><dt className="font-semibold uppercase tracking-wide text-muted">Due</dt><dd className="mt-1 text-sm text-ink">{item.dueDate ?? "—"}</dd></div></dl>
@@ -53,7 +116,7 @@ async function TeamWorkContent() {
         </>}
       </section>}
 
-      {testingAssignments.length > 0 && <TestingAssignmentsPanel assignments={testingAssignments} canReview={lead} isTester={tester} currentUserId={user.id} title={lead ? "Team testing assignments" : admin ? "Organization testing assignments" : "My testing assignments"} showOpenWorkLink={false} />}
+      {lead ? <LeadTestingAssignmentsSummary assignments={testingAssignments} /> : testingAssignments.length > 0 && <TestingAssignmentsPanel assignments={testingAssignments} canReview={false} isTester={tester} currentUserId={user.id} title={admin ? "Organization testing assignments" : "My testing assignments"} showOpenWorkLink={false} />}
       {tester && items.length === 0 && testingAssignments.length === 0 && <section className="ui-card p-5 text-sm text-muted">You don&apos;t have active module or testing assignments yet.</section>}
     </main>
   );

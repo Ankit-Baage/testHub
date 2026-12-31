@@ -4,6 +4,7 @@ import { notFound, redirect } from "next/navigation";
 import { ArrowRightLeft, Briefcase, CalendarDays, Mail, ShieldCheck, UserRound, Users } from "lucide-react";
 import { Avatar } from "../../../../components/ui/Avatar";
 import { StatusBadge } from "../../../../components/ui/StatusBadge";
+import { RecordTable } from "../../../../components/ui/RecordTable";
 import { ActionForm } from "../../../../components/ui/ActionForm";
 import { SelectField } from "../../../../components/ui/SelectField";
 import { requireUser } from "../../../../lib/auth/session";
@@ -248,36 +249,21 @@ async function TeamMemberContent({ params }: Props) {
             <p className="ui-empty mt-0">No project assignments.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="ui-table">
-              <thead className="border-b border-line bg-surface-2">
-                <tr>
-                  <th className="ui-th pl-6">Project</th>
-                  <th className="ui-th">Status</th>
-                  <th className="ui-th">Due</th>
-                  <th className="ui-th">Active</th>
-                  <th className="ui-th pr-6">Assigned by</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {projectAssignments.map((a) => (
-                  <tr key={a.id}>
-                    <td className="ui-td pl-6">
-                      <Link href={`/projects/${a.projectId}`} className="ui-link font-medium">
-                        {a.projectName}
-                      </Link>
-                    </td>
-                    <td className="ui-td">
-                      <StatusBadge value={a.status} label={formatStatus(a.status)} />
-                    </td>
-                    <td className="ui-td tabular-nums">{a.dueDate ?? "—"}</td>
-                    <td className="ui-td"><StatusBadge value={a.isActive ? "ACTIVE" : "INACTIVE"} /></td>
-                    <td className="ui-td pr-6">{a.assignedByName}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <RecordTable bare caption="Project assignment history" rows={projectAssignments.map((a) => ({
+            id: a.id,
+            projectId: a.projectId,
+            project: a.projectName,
+            status: formatStatus(a.status),
+            due: a.dueDate ?? "—",
+            active: a.isActive ? "ACTIVE" : "INACTIVE",
+            assignedBy: a.assignedByName,
+          }))} columns={[
+            { key: "project", header: "Project", kind: "link", href: "/projects/{projectId}" },
+            { key: "status", header: "Status", kind: "status" },
+            { key: "due", header: "Due", kind: "muted" },
+            { key: "active", header: "Active", kind: "status" },
+            { key: "assignedBy", header: "Assigned by" },
+          ]} />
         )}
       </section>
 
@@ -290,38 +276,23 @@ async function TeamMemberContent({ params }: Props) {
             <p className="ui-empty mt-0">No module assignments.</p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="ui-table">
-              <thead className="border-b border-line bg-surface-2">
-                <tr>
-                  <th className="ui-th pl-6">Module</th>
-                  <th className="ui-th">Project</th>
-                  <th className="ui-th">Status</th>
-                  <th className="ui-th">Due</th>
-                  <th className="ui-th">Active</th>
-                  <th className="ui-th pr-6">Assigned by</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-line">
-                {moduleAssignments.map((a) => (
-                  <tr key={a.id}>
-                    <td className="ui-td pl-6 font-medium text-ink">{a.moduleName}</td>
-                    <td className="ui-td">
-                      <Link href={`/projects/${a.projectId}`} className="ui-link">
-                        {a.projectName}
-                      </Link>
-                    </td>
-                    <td className="ui-td">
-                      <StatusBadge value={a.status} label={formatStatus(a.status)} />
-                    </td>
-                    <td className="ui-td tabular-nums">{a.dueDate ?? "—"}</td>
-                    <td className="ui-td"><StatusBadge value={a.isActive ? "ACTIVE" : "INACTIVE"} /></td>
-                    <td className="ui-td pr-6">{a.assignedByName}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+          <RecordTable bare caption="Module assignment history" rows={moduleAssignments.map((a) => ({
+            id: a.id,
+            projectId: a.projectId,
+            module: a.moduleName,
+            project: a.projectName,
+            status: formatStatus(a.status),
+            due: a.dueDate ?? "—",
+            active: a.isActive ? "ACTIVE" : "INACTIVE",
+            assignedBy: a.assignedByName,
+          }))} columns={[
+            { key: "module", header: "Module" },
+            { key: "project", header: "Project", kind: "link", href: "/projects/{projectId}" },
+            { key: "status", header: "Status", kind: "status" },
+            { key: "due", header: "Due", kind: "muted" },
+            { key: "active", header: "Active", kind: "status" },
+            { key: "assignedBy", header: "Assigned by" },
+          ]} />
         )}
       </section>
     </main>

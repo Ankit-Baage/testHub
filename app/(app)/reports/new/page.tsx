@@ -5,7 +5,7 @@ import { requireUser } from "../../../../lib/auth/session";
 import { listProjectsForUser, listModulesForUser } from "../../../../lib/data/projects";
 import { listEligibleManualExecutions, listEligibleRuns } from "../../../../lib/data/reports";
 import { ReportForm } from "../../../../components/ui/ReportForm";
-import { StatusBadge } from "../../../../components/ui/StatusBadge";
+import { ReportSourceTable } from "../../../../components/ui/ReportSourceTable";
 import { SelectField } from "../../../../components/ui/SelectField";
 import { TextAreaField } from "../../../../components/ui/TextAreaField";
 import { TextField } from "../../../../components/ui/TextField";
@@ -76,20 +76,13 @@ async function NewReportContent({ searchParams }: Props) {
               {executions.length === 0 ? (
                 <p className="mt-2 text-sm text-muted">No eligible final manual executions found for this scope.</p>
               ) : (
-                <div className="mt-2 max-h-64 overflow-auto rounded border">
-                  <table className="ui-table">
-                    <thead className="bg-soft text-muted"><tr><th className="px-3 py-2">Include</th><th className="px-3 py-2">Case</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Completed</th></tr></thead>
-                    <tbody>
-                      {executions.map((e) => (
-                        <tr key={e.id} className="border-t">
-                          <td className="px-3 py-2"><input type="checkbox" name="manualExecutionIds" value={e.id} /></td>
-                          <td className="px-3 py-2">#{e.testCaseId} {e.caseTitle}</td>
-                          <td className="px-3 py-2"><StatusBadge value={e.status} /></td>
-                          <td className="px-3 py-2 text-muted">{e.completedAt ? e.completedAt.toISOString().slice(0, 19).replace("T", " ") : "—"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="mt-2 max-h-64 overflow-auto rounded-xl border border-line">
+                  <ReportSourceTable mode="manual" fieldName="manualExecutionIds" selectable rows={executions.map((e) => ({
+                    id: e.id,
+                    label: `#${e.testCaseId} ${e.caseTitle}`,
+                    status: e.status,
+                    detail: e.completedAt ? e.completedAt.toISOString().slice(0, 19).replace("T", " ") : "—",
+                  }))} />
                 </div>
               )}
             </div>
@@ -99,20 +92,13 @@ async function NewReportContent({ searchParams }: Props) {
               {runs.length === 0 ? (
                 <p className="mt-2 text-sm text-muted">No runs found for this project.</p>
               ) : (
-                <div className="mt-2 max-h-64 overflow-auto rounded border">
-                  <table className="ui-table">
-                    <thead className="bg-soft text-muted"><tr><th className="px-3 py-2">Include</th><th className="px-3 py-2">Run</th><th className="px-3 py-2">Status</th><th className="px-3 py-2">Command</th></tr></thead>
-                    <tbody>
-                      {runs.map((r) => (
-                        <tr key={r.id} className="border-t">
-                          <td className="px-3 py-2"><input type="checkbox" name="runIds" value={r.id} /></td>
-                          <td className="px-3 py-2">#{r.id} {r.name}</td>
-                          <td className="px-3 py-2"><StatusBadge value={r.status} /></td>
-                          <td className="px-3 py-2 text-muted">{r.commandLabel || "—"}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+                <div className="mt-2 max-h-64 overflow-auto rounded-xl border border-line">
+                  <ReportSourceTable mode="automated" fieldName="runIds" selectable rows={runs.map((r) => ({
+                    id: r.id,
+                    label: `#${r.id} ${r.name}`,
+                    status: r.status,
+                    detail: r.commandLabel || "—",
+                  }))} />
                 </div>
               )}
             </div>
