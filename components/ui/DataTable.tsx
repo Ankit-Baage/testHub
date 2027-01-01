@@ -55,6 +55,7 @@ type Props<TData extends RowData> = {
   enableSearch?: boolean;
   className?: string;
   bare?: boolean;
+  centered?: boolean;
   getRowLabel?: (row: TData) => string;
 };
 
@@ -75,6 +76,7 @@ export function DataTable<TData extends RowData>({
   enableSearch = true,
   className = "",
   bare = false,
+  centered = false,
   getRowLabel,
 }: Props<TData>) {
   const [sorting, setSorting] = useState<SortingState>([]);
@@ -146,7 +148,7 @@ export function DataTable<TData extends RowData>({
                     const canSort = header.column.getCanSort();
                     const sortDir = header.column.getIsSorted();
                     return (
-                      <th key={header.id} scope="col" className="ui-th whitespace-nowrap text-left">
+                      <th key={header.id} scope="col" className={`ui-th whitespace-nowrap ${centered ? "text-center" : "text-left"}`}>
                         {header.isPlaceholder ? null : canSort ? (
                           <button
                             type="button"
@@ -199,7 +201,7 @@ export function DataTable<TData extends RowData>({
                   } : undefined}
                 >
                   {row.getAllCells().map((cell) => (
-                    <td key={cell.id} className="ui-td text-left">
+                    <td key={cell.id} className={`ui-td ${centered ? "text-center" : "text-left"}`}>
                       <table.FlexRender cell={cell} />
                     </td>
                   ))}

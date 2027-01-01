@@ -60,7 +60,8 @@ export const projectPhaseLabels: Record<ProjectPhase, string> = {
 
 export const moduleAssignmentPhases = ["DESIGN", "FRONTEND", "BACKEND", "TESTING"] as const;
 export type ModuleAssignmentPhase = (typeof moduleAssignmentPhases)[number];
-export type ModulePhase = "PLANNING" | "DESIGN" | "PROGRAMMING" | "TESTING" | "COMPLETE";
+export const modulePhases = ["PLANNING", "DESIGN", "PROGRAMMING", "TESTING", "COMPLETE"] as const;
+export type ModulePhase = (typeof modulePhases)[number];
 
 export const modulePhaseLabels: Record<string, string> = {
   PLANNING: "Planning",

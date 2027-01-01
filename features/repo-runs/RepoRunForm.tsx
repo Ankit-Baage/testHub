@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { startRepoRunAction } from "./actions";
 import { idleActionState } from "../../lib/action-state";
+import { ActionStateToast } from "../../components/ui/ToastProvider";
 import { SelectField } from "../../components/ui/SelectField";
 import { TextField } from "../../components/ui/TextField";
 
@@ -150,6 +151,7 @@ export function RepoRunForm({ localRootsEnabled = false }: { localRootsEnabled?:
 
   return (
     <div className="ui-card p-5">
+      <ActionStateToast state={state} />
       <div className="flex items-start justify-between gap-4">
         <div>
           <h2 className="text-base font-semibold text-ink">Run tests</h2>
@@ -265,7 +267,7 @@ export function RepoRunForm({ localRootsEnabled = false }: { localRootsEnabled?:
                   ["4. Repo tests", "npm test or detected test script"],
                 ]}
               />
-              <SubmitRow canStart={canStart} pending={pending} message={state.ok ? null : (state.message ?? null)} />
+              <SubmitRow canStart={canStart} pending={pending} />
             </form>
           )}
         </div>
@@ -356,7 +358,7 @@ export function RepoRunForm({ localRootsEnabled = false }: { localRootsEnabled?:
                   ["4. Repo tests", "npm test with watch disabled"],
                 ]}
               />
-              <SubmitRow canStart={canStart} pending={pending} message={state.ok ? null : (state.message ?? null)} />
+              <SubmitRow canStart={canStart} pending={pending} />
             </form>
           )}
         </div>
@@ -381,14 +383,9 @@ function PipelineCards({ items }: { items: [string, string][] }) {
   );
 }
 
-function SubmitRow({ canStart, pending, message }: { canStart: boolean; pending: boolean; message: string | null }) {
+function SubmitRow({ canStart, pending }: { canStart: boolean; pending: boolean }) {
   return (
     <>
-      {message && (
-        <div className="rounded-xl border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700">
-          {message}
-        </div>
-      )}
       <div className="flex items-center gap-3">
         <button type="submit" className="ui-btn-primary" disabled={!canStart}>
           {pending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : <Play className="h-4 w-4" aria-hidden="true" />}

@@ -6,7 +6,7 @@ import { AlertTriangle, LoaderCircle, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { idleActionState } from "../../../lib/action-state";
 import { deleteProjectAction } from "../../../features/projects/actions";
-import { StatusAlert } from "../../../components/ui/StatusAlert";
+import { ActionStateToast } from "../../../components/ui/ToastProvider";
 
 export function ProjectDeleteButton({ projectId, projectName }: { projectId: number; projectName: string }) {
   const [open, setOpen] = useState(false);
@@ -44,6 +44,7 @@ export function ProjectDeleteButton({ projectId, projectName }: { projectId: num
   }, [open]);
 
   return <>
+    <ActionStateToast state={state} />
     <button ref={triggerRef} type="button" onClick={() => setOpen(true)} className="ui-btn-danger px-3 py-1.5 text-xs">
       <Trash2 className="h-3.5 w-3.5" aria-hidden="true" /> Delete
     </button>
@@ -59,7 +60,6 @@ export function ProjectDeleteButton({ projectId, projectName }: { projectId: num
           </div>
           <form action={formAction} className="mt-5">
             <input type="hidden" name="projectId" value={projectId} />
-            {state.message && !state.ok && <StatusAlert tone="error" className="mb-3">{state.message}</StatusAlert>}
             <div className="flex justify-end gap-3 border-t border-line pt-4">
               <button type="button" disabled={pending} onClick={() => setOpen(false)} className="ui-btn-secondary min-w-24 disabled:opacity-50">Cancel</button>
               <button type="submit" disabled={pending} className="ui-btn-danger min-w-32 disabled:cursor-wait disabled:opacity-60">

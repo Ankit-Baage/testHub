@@ -1,0 +1,15 @@
+{
+  "name": "devq",
+  "version": "0.1.0",
+  "description": "Share local test results with DevQ",
+  "type": "module",
+  "bin": {
+    "devq": "./bin/devq.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "bin/devq.mjs"
+  ]
+}

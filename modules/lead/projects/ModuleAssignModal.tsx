@@ -6,7 +6,7 @@ import { ArrowRight, Clock, UserRound, X } from "lucide-react";
 import { idleActionState } from "../../../lib/action-state";
 import { assignModuleAction } from "../../../features/assignments/actions";
 import { SelectField } from "../../../components/ui/SelectField";
-import { StatusAlert } from "../../../components/ui/StatusAlert";
+import { ActionStateToast } from "../../../components/ui/ToastProvider";
 
 type Phase = "DESIGN" | "FRONTEND" | "BACKEND";
 type TeamMember = { id: string; name: string; designation: string; role: string };
@@ -61,6 +61,7 @@ export function ModuleAssignModal({ projectId, module, members }: { projectId: n
   const availableMembers = members.filter((member) => member.role === phaseRoles[phase] || member.role === "tech_lead");
 
   return <>
+    <ActionStateToast state={state} />
     <button ref={triggerRef} type="button" onClick={() => setOpen(true)} className="ui-btn-secondary min-h-9 px-3 text-xs"><UserRound className="h-3.5 w-3.5" aria-hidden="true" /> Assign to</button>
     {open && createPortal(
       <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !pendingRef.current) setOpen(false); }} className="fixed inset-0 z-[200] flex items-center justify-center overflow-y-auto bg-slate-950/55 p-3 backdrop-blur-sm sm:p-5 lg:left-[268px]">
@@ -79,7 +80,6 @@ export function ModuleAssignModal({ projectId, module, members }: { projectId: n
                 ...availableMembers.map((member) => ({ value: member.id, label: `${member.name}${member.role === "tech_lead" ? " · Tech Lead (you)" : ` · ${member.designation || phaseLabels[phase]}`}` })),
               ]} />
               <input type="hidden" name="status" value="NOT_STARTED" />
-              {state.message && <StatusAlert tone={state.ok ? "success" : "error"}>{state.message}</StatusAlert>}
             </div>
             <footer className="mt-5 flex justify-end gap-3 border-t border-line pt-4">
               <button type="button" disabled={pending} onClick={() => setOpen(false)} className="ui-btn-secondary min-h-10 min-w-24 disabled:opacity-50">Close</button>

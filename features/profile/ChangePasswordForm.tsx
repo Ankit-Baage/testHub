@@ -1,15 +1,17 @@
 "use client";
 
 import { useActionState } from "react";
-import { CheckCircle2, Clock, KeyRound, Lock, XCircle } from "lucide-react";
+import { Clock, KeyRound, Lock } from "lucide-react";
 import { idleActionState } from "../../lib/action-state";
 import { changePasswordAction } from "./actions";
+import { ActionStateToast } from "../../components/ui/ToastProvider";
 
 export function ChangePasswordForm({ hasPersonalPassword }: { hasPersonalPassword: boolean }) {
   const [state, formAction, pending] = useActionState(changePasswordAction, idleActionState);
 
   return (
     <form action={formAction} className="ui-card overflow-hidden">
+      <ActionStateToast state={state} />
       <div className="border-b border-line bg-surface-2 px-6 py-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -87,24 +89,6 @@ export function ChangePasswordForm({ hasPersonalPassword }: { hasPersonalPasswor
             </div>
           </div>
         </fieldset>
-
-        {state.message && (
-          <div
-            role="status"
-            className={
-              state.ok
-                ? "flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-success-soft px-4 py-3 text-sm font-medium text-success"
-                : "flex items-center gap-2.5 rounded-xl border border-rose-200 bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
-            }
-          >
-            {state.ok ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            ) : (
-              <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            )}
-            <span>{state.message}</span>
-          </div>
-        )}
 
         <div className="flex justify-end border-t border-line pt-4">
           <button type="submit" disabled={pending} className="ui-btn-secondary">

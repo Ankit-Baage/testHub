@@ -4,6 +4,7 @@ import { useActionState } from "react";
 import { Check, Clock, LockKeyhole, ShieldCheck } from "lucide-react";
 import { DevCrewMark } from "../../components/brand/DevCrewMark";
 import { DevCrewWordmark } from "../../components/brand/DevCrewWordmark";
+import { ActionStateToast } from "../../components/ui/ToastProvider";
 import { idleActionState } from "../../lib/action-state";
 import { changeTemporaryPasswordAction } from "./actions";
 
@@ -21,6 +22,7 @@ export function ChangeTemporaryPasswordForm({ name }: { name: string }) {
       </div>
 
       <form action={formAction} aria-busy={pending} className="ui-card overflow-hidden rounded-3xl">
+        <ActionStateToast state={state} />
         <div className="border-b border-line bg-gradient-to-br from-brand/10 via-white to-[#f99d1b]/10 px-6 py-7 sm:px-9 sm:py-9">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand/10 text-brand ring-1 ring-brand/10">
             <ShieldCheck className="h-6 w-6" aria-hidden="true" />
@@ -73,7 +75,6 @@ export function ChangeTemporaryPasswordForm({ name }: { name: string }) {
         </fieldset>
 
         <div className="space-y-4 border-t border-line bg-surface-2/40 px-6 py-5 sm:px-9 sm:py-6">
-          {state.message && <p role="alert" className="rounded-xl border border-rose-200 bg-danger-soft p-3.5 text-sm font-medium text-danger">{state.message}</p>}
           <button type="submit" disabled={pending} className="ui-btn flex min-h-12 w-full items-center justify-center gap-2 rounded-xl text-sm">
             {pending ? <><Clock className="h-4 w-4 animate-spin" aria-hidden="true" /> Saving password…</> : <>Save password <Check className="h-4 w-4" aria-hidden="true" /></>}
           </button>

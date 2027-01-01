@@ -12,6 +12,7 @@ export type TestingAssignmentRow = {
   projectCode: string;
   sourceType: string | null;
   sourceLocation: string | null;
+  githubCiConfigured: boolean;
   scope: "PROJECT" | "MODULE";
   moduleId: number | null;
   moduleName: string | null;
@@ -42,6 +43,7 @@ export type TestingAssignmentRow = {
   latestRun: {
     id: number;
     status: string;
+    externalSource: string;
     branch: string;
     commitSha: string;
     reportUrl: string;
@@ -57,6 +59,7 @@ export type TestingAssignmentRow = {
 export type PublishedTestingReportRow = {
   id: number;
   projectId: number;
+  moduleId: number | null;
   projectName: string;
   moduleName: string | null;
   scope: "PROJECT" | "MODULE";
@@ -78,7 +81,7 @@ export async function listPublishedTestingReportsForUser(userId: string, project
     projectFilter = `AND p.id = $${values.length}`;
   }
   const result = await pool.query(
-    `SELECT s.id, p.id AS project_id, p.name AS project_name, a.scope, m.name AS module_name,
+    `SELECT s.id, p.id AS project_id, m.id AS module_id, p.name AS project_name, a.scope, m.name AS module_name,
             tester.name AS tester_name, s.summary, s.findings, s.report_url, s.branch,
             s.commit_sha, s.created_at, a.test_types
        FROM testing_assignment_submissions s
@@ -93,7 +96,7 @@ export async function listPublishedTestingReportsForUser(userId: string, project
     values,
   );
   return result.rows.map((row) => ({
-    id: Number(row.id), projectId: Number(row.project_id), projectName: String(row.project_name),
+    id: Number(row.id), projectId: Number(row.project_id), moduleId: row.module_id === null ? null : Number(row.module_id), projectName: String(row.project_name),
     moduleName: row.module_name ? String(row.module_name) : null, scope: row.scope as "PROJECT" | "MODULE",
     testerName: String(row.tester_name), summary: String(row.summary ?? ""), findings: String(row.findings ?? ""),
     reportUrl: String(row.report_url ?? ""), branch: String(row.branch ?? ""), commitSha: String(row.commit_sha ?? ""),
@@ -116,6 +119,7 @@ function mapRow(row: Record<string, unknown>): TestingAssignmentRow {
   const run = row.run_id === null ? null : {
     id: Number(row.run_id),
     status: String(row.run_status),
+    externalSource: String(row.run_external_source ?? ""),
     branch: String(row.run_branch ?? ""),
     commitSha: String(row.run_commit_sha ?? ""),
     reportUrl: String(row.run_report_url ?? ""),
@@ -137,6 +141,7 @@ function mapRow(row: Record<string, unknown>): TestingAssignmentRow {
     projectCode: String(row.project_code),
     sourceType: row.source_type ? String(row.source_type) : null,
     sourceLocation: row.source_location ? String(row.source_location) : null,
+    githubCiConfigured: Boolean(row.github_ci_configured),
     scope: row.scope as "PROJECT" | "MODULE",
     moduleId: row.module_id === null ? null : Number(row.module_id),
     moduleName: row.module_name ? String(row.module_name) : null,
@@ -161,7 +166,13 @@ function mapRow(row: Record<string, unknown>): TestingAssignmentRow {
 
 const queryBase = `
   SELECT a.id, a.project_id, p.name AS project_name, p.code AS project_code,
-         p.source_type, p.source_location, a.scope, a.module_id, m.name AS module_name,
+         p.source_type, p.source_location,
+         EXISTS (
+           SELECT 1 FROM activity_log ci_setup
+            WHERE ci_setup.entity_type = 'project' AND ci_setup.entity_id = p.id
+              AND ci_setup.action = 'project.github_ci_configured'
+         ) AS github_ci_configured,
+         a.scope, a.module_id, m.name AS module_name,
          m.code AS module_code, a.tester_id, tester.name AS tester_name, tester.email AS tester_email,
          lead.name AS lead_name, assigned_by.name AS assigned_by_name, a.test_types,
          a.instructions, a.branch_name, a.due_date, a.status, a.created_at, a.updated_at,
@@ -170,7 +181,8 @@ const queryBase = `
          submission.branch AS submission_branch, submission.commit_sha AS submission_commit_sha,
          submission.created_at AS submission_created_at, submission.is_published AS submission_is_published,
          submission.published_at AS submission_published_at,
-         run.id AS run_id, run.status AS run_status, run.branch AS run_branch,
+         run.id AS run_id, run.status AS run_status, run.external_source AS run_external_source,
+         run.branch AS run_branch,
          run.commit_sha AS run_commit_sha, run.report_url AS run_report_url,
          run.tests_total AS run_tests_total, run.tests_passed AS run_tests_passed,
          run.tests_failed AS run_tests_failed, run.tests_skipped AS run_tests_skipped,

@@ -1,9 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { useActionState, useEffect, useRef } from "react";
 import { idleActionState, type ActionState } from "../../lib/action-state";
 import { Spinner } from "./Spinner";
-import { StatusAlert } from "./StatusAlert";
+import { useToast } from "./ToastProvider";
 
 type Props = {
   action: (state: ActionState, formData: FormData) => Promise<ActionState>;
@@ -38,21 +38,15 @@ export function ActionForm({
   confirmMessage,
 }: Props) {
   const [state, formAction, pending] = useActionState(action, idleActionState);
-  const [dismissedState, setDismissedState] = useState<ActionState | null>(null);
   const handledState = useRef<ActionState | null>(null);
-  const visible = Boolean(state.message) && dismissedState !== state;
+  const { pushToast } = useToast();
 
   useEffect(() => {
-    if (!state.ok || !state.message || handledState.current === state) return;
+    if (!state.message || handledState.current === state) return;
     handledState.current = state;
-    onSuccess?.(state.message);
-  }, [state, onSuccess]);
-
-  useEffect(() => {
-    if (!visible || !state.ok) return;
-    const timer = window.setTimeout(() => setDismissedState(state), 4000);
-    return () => window.clearTimeout(timer);
-  }, [visible, state]);
+    pushToast(state.message, state.ok ? "success" : "error");
+    if (state.ok) onSuccess?.(state.message);
+  }, [onSuccess, pushToast, state]);
 
   return (
     <form
@@ -65,11 +59,6 @@ export function ActionForm({
       <fieldset disabled={pending} className="contents">
         {children}
       </fieldset>
-      {visible && state.message && (
-        <StatusAlert tone={state.ok ? "success" : "error"} className="mt-3">
-          {state.message}
-        </StatusAlert>
-      )}
       {!hideSubmitButton && (
         <div className={size === "sm" ? "" : "pt-1"}>
           <button type="submit" disabled={pending} className={buttonClass(variant, size)}>

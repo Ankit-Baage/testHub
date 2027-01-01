@@ -8,7 +8,7 @@ import { createModuleAction } from "../../../features/projects/actions";
 import { TextAreaField } from "../../../components/ui/TextAreaField";
 import { TextField } from "../../../components/ui/TextField";
 import { SelectField } from "../../../components/ui/SelectField";
-import { StatusAlert } from "../../../components/ui/StatusAlert";
+import { ActionStateToast } from "../../../components/ui/ToastProvider";
 
 export function ModuleCreateModal({ projectId }: { projectId: number }) {
   const [open, setOpen] = useState(false);
@@ -44,6 +44,7 @@ export function ModuleCreateModal({ projectId }: { projectId: number }) {
   }, [open]);
 
   return <>
+    <ActionStateToast state={state} />
     <button ref={triggerRef} type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className="ui-btn-secondary min-h-10">
       <Plus className="h-4 w-4" aria-hidden="true" /> Add module
     </button>
@@ -78,7 +79,6 @@ export function ModuleCreateModal({ projectId }: { projectId: number }) {
               ]} />
               <TextAreaField id={`module-description-${projectId}`} name="description" label="Description (optional)" maxLength={2000} rows={3} placeholder="What does this module cover?" />
             </fieldset>
-            {state.message && <StatusAlert tone={state.ok ? "success" : "error"} className="mt-4">{state.message}</StatusAlert>}
             <footer className="mt-5 flex justify-end gap-3 border-t border-line pt-4">
               <button type="button" disabled={pending} onClick={() => setOpen(false)} className="ui-btn-secondary min-h-10 min-w-24 disabled:opacity-50">Close</button>
               <button type="submit" disabled={pending} className="ui-btn min-h-10 min-w-32 disabled:cursor-wait disabled:opacity-60">

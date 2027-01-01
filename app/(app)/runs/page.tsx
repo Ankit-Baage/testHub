@@ -12,6 +12,7 @@ const columns: RecordColumn[] = [
   { key: "label", header: "Run", kind: "link", href: "/runs/{id}", sortKey: "id", subKey: "name" },
   { key: "projectName", header: "Project", kind: "link", href: "/projects/{projectId}" },
   { key: "status", header: "Status", kind: "status" },
+  { key: "triggerLabel", header: "Run source", kind: "badge", tone: "info" },
   { key: "commandLabel", header: "Command", kind: "muted" },
   { key: "startedAt", header: "Started", kind: "datetime" },
   { key: "finishedAt", header: "Finished", kind: "datetime" },
@@ -26,14 +27,14 @@ async function RunsContent() {
     <main className="space-y-6">
       <PageHeader
         title="Automated runs"
-        description="Test runs ingested from CI webhooks, local push-runner scripts, or queued workers."
+        description="Test runs from GitHub Actions, local assignment runners, and queued workers."
         icon={PlayCircle}
       />
       {!workerEnabled && (
         <div className="ui-card ui-card-info p-4 text-sm text-ink">
           <p className="font-semibold">Cloud Serverless Mode</p>
           <p className="mt-1 text-xs text-muted">
-            Runs from local projects (<code className="rounded bg-surface px-1 py-0.5">npm run push-local-run</code>) and GitHub Actions are recorded here automatically via <code className="rounded bg-surface px-1 py-0.5">/api/webhooks/ci</code>.
+            Local assignment runs and GitHub Actions results can be recorded without a server-side worker. Queued project runs still need Redis and a worker.
           </p>
         </div>
       )}
@@ -46,6 +47,7 @@ async function RunsContent() {
             projectId: run.projectId,
             projectName: run.projectName,
             status: run.status,
+            triggerLabel: run.trigger === "LOCAL" ? "Local" : run.trigger === "WEBHOOK" ? "GitHub Actions" : run.trigger,
             commandLabel: run.commandLabel || "—",
             startedAt: run.startedAt ? run.startedAt.toISOString().slice(0, 19).replace("T", " ") : "—",
             finishedAt: run.finishedAt ? run.finishedAt.toISOString().slice(0, 19).replace("T", " ") : "—",

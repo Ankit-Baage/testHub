@@ -1,14 +1,14 @@
 "use client";
 
-import { useActionState, useEffect, useRef, useState } from "react";
+import { startTransition, useActionState, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, Clock, ExternalLink, Pencil, X } from "lucide-react";
 import { idleActionState } from "../../../lib/action-state";
 import { updateProjectAction } from "../../../features/projects/actions";
 import { SelectField } from "../../../components/ui/SelectField";
 import { TextAreaField } from "../../../components/ui/TextAreaField";
-import { StatusAlert } from "../../../components/ui/StatusAlert";
-import { projectAssigneesForPhase, type ProjectAssigneeOption } from "./project-phase-assignees";
+import { projectAssignees, type ProjectAssigneeOption } from "./project-phase-assignees";
+import { useToast } from "../../../components/ui/ToastProvider";
 
 type ProjectInfo = {
   id: number;
@@ -26,19 +26,21 @@ export function ProjectEditModal({ project, members }: { project: ProjectInfo; m
   const [open, setOpen] = useState(false);
   const [phase, setPhase] = useState(project.phase);
   const [state, formAction, pending] = useActionState(updateProjectAction, idleActionState);
+  const { pushToast } = useToast();
   const triggerRef = useRef<HTMLButtonElement>(null);
   const modalRef = useRef<HTMLElement>(null);
   const pendingRef = useRef(pending);
   const handledStateRef = useRef(state);
   useEffect(() => { pendingRef.current = pending; }, [pending]);
-  const eligibleMembers = projectAssigneesForPhase(phase, members);
+  const eligibleMembers = projectAssignees(members);
   const currentAssignees = project.assignedMemberIds.map((id) => members.find((member) => member.id === id)?.name).filter((name): name is string => Boolean(name));
 
   useEffect(() => {
-    if (!state.ok || !state.message || handledStateRef.current === state) return;
+    if (!state.message || handledStateRef.current === state) return;
     handledStateRef.current = state;
-    setOpen(false);
-  }, [state]);
+    pushToast(state.message, state.ok ? "success" : "error");
+    if (state.ok) startTransition(() => setOpen(false));
+  }, [pushToast, state]);
 
   useEffect(() => {
     if (!open) return;
@@ -101,11 +103,11 @@ export function ProjectEditModal({ project, members }: { project: ProjectInfo; m
                   ]} />
               </div>
               <div className="sm:col-span-2">
-                <SelectField key={phase} name="assigneeId" label="Assign to (optional)" defaultValue="" options={[
-                  { value: "", label: phase === "COMPLETE" ? "No assignment for completed work" : phase === "TESTING" ? "Assign testing from Testing Assignments" : eligibleMembers.length ? "Select a team member" : "No team members match this phase" },
+                <SelectField name="assigneeId" label="Assign to (optional)" defaultValue="" options={[
+                  { value: "", label: eligibleMembers.length ? "Select a team member" : "No active team members available" },
                   ...eligibleMembers.map((member) => ({ value: member.id, label: `${member.name} · ${member.designation || member.role}` })),
                 ]} />
-                {phase === "TESTING" && <p className="mt-1.5 text-xs text-muted">Create a Testing Assignment to choose the tester, test types, and instructions.</p>}
+                {phase === "TESTING" && <p className="mt-1.5 text-xs text-muted">This records the project assignee. Create a Testing Assignment separately to choose test types and instructions.</p>}
                 <p className="mt-1.5 text-xs text-muted">Current assignees: {currentAssignees.length ? currentAssignees.join(", ") : "None"}. Selecting someone adds them to this project phase.</p>
               </div>
               <div>
@@ -136,7 +138,6 @@ export function ProjectEditModal({ project, members }: { project: ProjectInfo; m
                 <p className="font-semibold text-ink">Project source is fixed</p>
                 <p className="mt-1 text-muted">The source type and repository or folder location cannot be changed after the project is created.</p>
               </div>
-              {state.message && <StatusAlert tone={state.ok ? "success" : "error"}>{state.message}</StatusAlert>}
             </form>
           </div>
 

@@ -7,6 +7,7 @@ import { CloneTestingRepositoryButton } from "./CloneTestingRepositoryButton";
 import { LeadTestingAssignmentsTable } from "./LeadTestingAssignmentsTable";
 import { TestingAssignmentActions } from "./TestingAssignmentActions";
 import { TestingAssignmentsListTable } from "./TestingAssignmentsListTable";
+import { DevqShareCommandButton } from "../devq/DevqShareCommandButton";
 
 function AssignmentDetails({ assignment }: { assignment: TestingAssignmentRow }) {
   return <>
@@ -28,7 +29,7 @@ function AssignmentDetails({ assignment }: { assignment: TestingAssignmentRow })
       {assignment.latestSubmission.commitSha && <p className="mt-1 font-mono text-[11px] text-muted">Commit {assignment.latestSubmission.commitSha}</p>}
     </div>}
     {assignment.latestRun && <div className="mt-3 flex flex-wrap items-center gap-2 rounded-xl border border-line px-3 py-2 text-xs">
-      <RadioTower className="h-3.5 w-3.5 text-brand" aria-hidden="true" /><Link href={`/runs/${assignment.latestRun.id}`} className="font-semibold text-ink underline">GitHub Actions run #{assignment.latestRun.id}</Link><StatusBadge value={assignment.latestRun.status} />
+      <RadioTower className="h-3.5 w-3.5 text-brand" aria-hidden="true" /><Link href={`/runs/${assignment.latestRun.id}`} className="font-semibold text-ink underline">{assignment.latestRun.externalSource === "testhub-local" ? "Local run" : "GitHub Actions run"} #{assignment.latestRun.id}</Link><StatusBadge value={assignment.latestRun.status} />
       {assignment.latestRun.testsTotal !== null && <span className="text-muted">{assignment.latestRun.testsPassed} passed · {assignment.latestRun.testsFailed} failed · {assignment.latestRun.testsSkipped} skipped / {assignment.latestRun.testsTotal}</span>}
       {assignment.latestRun.reportUrl && <a href={assignment.latestRun.reportUrl} target="_blank" rel="noreferrer noopener" className="ui-link inline-flex items-center gap-1">CI report <ArrowUpRight className="h-3 w-3" aria-hidden="true" /></a>}
       {assignment.latestRun.commitSha && <span className="font-mono text-muted">{assignment.latestRun.commitSha.slice(0, 8)}</span>}
@@ -144,7 +145,7 @@ export function LeadAssignmentCard({ assignment, currentUserId }: { assignment: 
 
       <section className="flex min-w-0 flex-col rounded-2xl border border-line bg-surface p-5 shadow-sm sm:p-6">
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand"><RadioTower className="h-5 w-5" aria-hidden="true" /></span><div><h3 className="text-base font-bold text-ink">CI result</h3><p className="mt-1 text-sm text-muted">Automated checks for this assignment.</p></div></div>
+          <div className="flex items-center gap-3"><span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand"><RadioTower className="h-5 w-5" aria-hidden="true" /></span><div><h3 className="text-base font-bold text-ink">Latest test result</h3><p className="mt-1 text-sm text-muted">Local runs and GitHub Actions results for this assignment.</p></div></div>
           {run && <StatusBadge value={run.status} label={formatStatus(run.status)} />}
         </div>
         {run ? <div className="mt-5 space-y-4 border-t border-line pt-5">
@@ -156,13 +157,13 @@ export function LeadAssignmentCard({ assignment, currentUserId }: { assignment: 
             {run.branch && <div className="flex items-start justify-between gap-3"><dt className="text-muted">Branch</dt><dd className="max-w-[75%] break-all text-right font-mono text-ink">{run.branch}</dd></div>}
             {run.commitSha && <div className="flex items-start justify-between gap-3"><dt className="text-muted">Commit</dt><dd className="max-w-[75%] break-all text-right font-mono text-ink">{run.commitSha}</dd></div>}
           </dl>
-        </div> : <div className="mt-5 rounded-2xl border border-dashed border-line bg-surface-2/40 px-4 py-6 text-sm text-muted">No CI result has been received yet.</div>}
+        </div> : <div className="mt-5 rounded-2xl border border-dashed border-line bg-surface-2/40 px-4 py-6 text-sm text-muted">No local or CI result has been recorded yet.</div>}
         <footer className="mt-auto pt-5">
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Actions</p>
             {run ? <div className="flex flex-wrap gap-2">
               {run.reportUrl && <a href={run.reportUrl} target="_blank" rel="noreferrer noopener" className="ui-btn-secondary min-h-10 px-3.5 text-xs no-underline">GitHub Actions <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></a>}
-              <Link href={`/runs/${run.id}`} className="ui-btn-secondary min-h-10 px-3.5 text-xs no-underline">View CI run <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></Link>
+              <Link href={`/runs/${run.id}`} className="ui-btn-secondary min-h-10 px-3.5 text-xs no-underline">View test run <ArrowUpRight className="h-4 w-4" aria-hidden="true" /></Link>
             </div> : <span className="text-xs text-muted">Actions available when CI reports a run</span>}
           </div>
         </footer>
@@ -189,6 +190,9 @@ export function TestingAssignmentsPanel({
   createControl,
   title = "Testing Assignments",
   showOpenWorkLink = true,
+  showActions = true,
+  showRepositoryControls = true,
+  summaryOnly = false,
 }: {
   assignments: TestingAssignmentRow[];
   canReview: boolean;
@@ -197,6 +201,9 @@ export function TestingAssignmentsPanel({
   createControl?: React.ReactNode;
   title?: string;
   showOpenWorkLink?: boolean;
+  showActions?: boolean;
+  showRepositoryControls?: boolean;
+  summaryOnly?: boolean;
 }) {
   return <section className="ui-card overflow-hidden">
     <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-5">
@@ -204,12 +211,12 @@ export function TestingAssignmentsPanel({
       <div className="flex items-center gap-3">{showOpenWorkLink && <Link href="/testing-assignments" className="ui-link text-sm">Open testing work</Link>}{createControl}</div>
     </header>
     {assignments.length === 0 ? <p className="p-5 text-sm text-muted">No testing assignments yet.</p> : canReview ? <LeadTestingAssignmentsTable assignments={assignments} /> : <>
-      <div className="hidden lg:block"><TestingAssignmentsListTable assignments={assignments} canReview={canReview} isTester={isTester} currentUserId={currentUserId} /></div>
+      <div className="hidden lg:block"><TestingAssignmentsListTable assignments={assignments} canReview={canReview} isTester={isTester} currentUserId={currentUserId} showActions={showActions} showRepositoryControls={showRepositoryControls} summaryOnly={summaryOnly} /></div>
       <div className="grid gap-3 p-3 lg:hidden">{assignments.map((assignment) => <article key={assignment.id} className="rounded-2xl border border-line bg-surface p-4">
-        <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-ink">{assignment.projectName} · {assignment.scope === "PROJECT" ? "Whole project" : `${assignment.moduleName} (${assignment.moduleCode})`}</h3><p className="mt-1 text-xs text-muted">Assigned to {assignment.testerName}</p></div><StatusBadge value={assignment.status} label={formatStatus(assignment.status)} /></div>
-        <div className="mt-3"><AssignmentDetails assignment={assignment} /></div>
-        {assignment.sourceType === "GIT" && assignment.sourceLocation && <div className="mt-3 flex flex-wrap items-center gap-3"><a href={assignment.sourceLocation} target="_blank" rel="noreferrer noopener" className="ui-link inline-flex items-center gap-1 text-xs"><GitBranch className="h-3 w-3" aria-hidden="true" /> Open repository</a><CloneTestingRepositoryButton repoUrl={assignment.sourceLocation} branchName={assignment.branchName} /></div>}
-        <div className="mt-4 border-t border-line pt-3"><TestingAssignmentActions assignment={assignment} canReview={canReview} isWorker={isTester || assignment.testerId === currentUserId} /></div>
+        <div className="flex flex-wrap items-start justify-between gap-3"><div><h3 className="text-sm font-semibold text-ink">{assignment.projectName}</h3><p className="mt-0.5 font-mono text-xs text-muted">{assignment.projectCode}</p><p className="mt-2 text-sm text-ink">{assignment.scope === "PROJECT" ? "Whole project" : assignment.moduleName}</p>{assignment.scope === "MODULE" && <p className="font-mono text-xs text-muted">{assignment.moduleCode}</p>}{!summaryOnly && <p className="mt-1 text-xs text-muted">Assigned to {assignment.testerName}</p>}</div><StatusBadge value={assignment.status} label={formatStatus(assignment.status)} /></div>
+        {summaryOnly ? <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-3 text-xs"><div><p className="font-semibold text-muted">Latest run</p>{assignment.latestRun ? <><p className="mt-1 font-semibold text-ink">{assignment.latestRun.externalSource === "testhub-local" ? "Local" : "GitHub Actions"}</p><Link href={`/runs/${assignment.latestRun.id}`} className="ui-link mt-1 inline-block">Run #{assignment.latestRun.id}</Link></> : <p className="mt-1 text-muted">Not run yet</p>}</div><p className="text-muted">Due {assignment.dueDate ?? "Not set"}</p></div> : <div className="mt-3"><AssignmentDetails assignment={assignment} /></div>}
+        {showRepositoryControls && assignment.sourceType === "GIT" && assignment.sourceLocation && <div className="mt-3 flex flex-wrap items-center gap-3"><a href={assignment.sourceLocation} target="_blank" rel="noreferrer noopener" className="ui-link inline-flex items-center gap-1 text-xs"><GitBranch className="h-3 w-3" aria-hidden="true" /> Open repository</a><CloneTestingRepositoryButton repoUrl={assignment.sourceLocation} branchName={assignment.branchName} githubCiConfigured={assignment.githubCiConfigured} /></div>}
+        {showActions && <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-line pt-3">{!assignment.githubCiConfigured && (isTester || assignment.testerId === currentUserId) && <DevqShareCommandButton projectCode={assignment.projectCode} moduleCode={assignment.scope === "MODULE" ? assignment.moduleCode : null} compact />}<TestingAssignmentActions assignment={assignment} canReview={canReview} isWorker={isTester || assignment.testerId === currentUserId} showLocalRun={assignment.githubCiConfigured} /></div>}
       </article>)}</div>
     </>}
   </section>;

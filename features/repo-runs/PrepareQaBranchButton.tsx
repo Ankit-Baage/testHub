@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { GitBranch, LoaderCircle } from "lucide-react";
 import { idleActionState } from "../../lib/action-state";
-import { StatusAlert } from "../../components/ui/StatusAlert";
+import { ActionStateToast } from "../../components/ui/ToastProvider";
 import { setupProjectGithubCiAction } from "../projects/actions";
 
 export function PrepareQaBranchButton({ projectId, sourceHref }: { projectId: number; sourceHref: string }) {
@@ -11,6 +11,7 @@ export function PrepareQaBranchButton({ projectId, sourceHref }: { projectId: nu
   const branchHref = `${sourceHref.replace(/\.git$/i, "").replace(/\/$/, "")}/tree/qa/tests`;
 
   return <div className="min-w-0">
+    <ActionStateToast state={state} />
     <form action={formAction}>
       <input type="hidden" name="projectId" value={projectId} />
       <button type="submit" disabled={pending} className="ui-btn-secondary min-h-9 px-3 text-xs disabled:opacity-60">
@@ -18,7 +19,6 @@ export function PrepareQaBranchButton({ projectId, sourceHref }: { projectId: nu
         {pending ? "Setting up GitHub CI…" : "Set up TestHub CI"}
       </button>
     </form>
-    {state.message && <StatusAlert tone={state.ok ? "success" : "error"} className="mt-2 text-xs">{state.message}</StatusAlert>}
     {state.ok && <div className="mt-2 rounded-xl border border-line bg-surface-2 p-3 text-xs text-muted">
       <p>TestHub installed the minimum-gate workflow, connected its callback, and prepared <code className="font-mono text-ink">qa/tests</code>.</p>
       <p className="mt-2">When a testing assignment is created, TestHub prepares its branch, such as <code className="font-mono text-ink">qa/assignment-42</code>. Add tests under <code className="font-mono text-ink">tests/&lt;module&gt;/</code> and push that assignment branch.</p>

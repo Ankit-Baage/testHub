@@ -7,7 +7,6 @@ import type { ActionState } from "../../lib/action-state";
 import { assignmentOtherStatuses, formatStatus, type AssignmentStatus } from "../../lib/data/types";
 import { ActionForm } from "./ActionForm";
 import { SelectField } from "./SelectField";
-import { StatusAlert } from "./StatusAlert";
 import { StatusBadge } from "./StatusBadge";
 
 function ModalSubmitButton() {
@@ -33,7 +32,6 @@ export function AssignmentStatusModal({
   title = "Change status",
 }: Props) {
   const [open, setOpen] = useState(false);
-  const [toast, setToast] = useState<string | null>(null);
   const options = assignmentOtherStatuses(currentStatus);
 
   const close = useCallback(() => setOpen(false), []);
@@ -47,27 +45,10 @@ export function AssignmentStatusModal({
     return () => document.removeEventListener("keydown", onKey);
   }, [open]);
 
-  useEffect(() => {
-    if (!toast) return;
-    const timer = window.setTimeout(() => setToast(null), 4000);
-    return () => window.clearTimeout(timer);
-  }, [toast]);
-
-  const handleSuccess = useCallback(
-    (message: string) => {
-      setOpen(false);
-      setToast(message || "Status updated.");
-    },
-    [],
-  );
+  const handleSuccess = useCallback(() => setOpen(false), []);
 
   return (
     <>
-      {toast && (
-        <StatusAlert tone="success" className="mt-2">
-          {toast}
-        </StatusAlert>
-      )}
       <button
         type="button"
         onClick={() => setOpen(true)}

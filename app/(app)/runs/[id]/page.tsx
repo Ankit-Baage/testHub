@@ -54,8 +54,8 @@ async function RunDetailContent({ params }: Props) {
           <div><dt className="text-muted">Cancel requested</dt><dd>{run.cancelRequestedAt ? run.cancelRequestedAt.toISOString().slice(0, 19).replace("T", " ") : "—"}</dd></div>
           <div><dt className="text-muted">Started</dt><dd>{run.startedAt ? run.startedAt.toISOString().slice(0, 19).replace("T", " ") : "—"}</dd></div>
           <div><dt className="text-muted">Finished</dt><dd>{run.finishedAt ? run.finishedAt.toISOString().slice(0, 19).replace("T", " ") : "—"}</dd></div>
-          {run.externalSource && <div><dt className="text-muted">CI source / run</dt><dd>{run.externalSource} · {run.externalRunId}</dd></div>}
-          {run.externalActor && <div><dt className="text-muted">Pushed by</dt><dd>{run.externalActor}</dd></div>}
+          {run.externalSource && <div><dt className="text-muted">Integration source / run</dt><dd>{run.externalSource} · {run.externalRunId}</dd></div>}
+          {run.externalActor && <div><dt className="text-muted">Run submitted by</dt><dd>{run.externalActor}</dd></div>}
           {run.branch && <div><dt className="text-muted">Branch / commit</dt><dd className="font-mono">{run.branch} · {run.commitSha.slice(0, 12) || "—"}</dd></div>}
           {run.assignmentId && <div><dt className="text-muted">Assigned module work</dt><dd><Link href="/work" className="underline">Assignment #{run.assignmentId}</Link>{run.moduleId ? ` · module #${run.moduleId}` : ""}</dd></div>}
           {run.testingAssignmentId && <div><dt className="text-muted">Testing assignment</dt><dd><Link href="/testing-assignments" className="underline">Assignment #{run.testingAssignmentId}</Link></dd></div>}
@@ -78,7 +78,7 @@ async function RunDetailContent({ params }: Props) {
       <section className="ui-card p-4">
         <h2 className="font-medium">Artifacts</h2>
         {artifacts.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">No artifacts yet. The worker stores a log artifact when it finishes.</p>
+          <p className="mt-3 text-sm text-muted">{run.trigger === "LOCAL" ? "No files were uploaded with this local run. Source files and console output stayed on the runner computer." : "No artifacts yet. The worker stores a log artifact when it finishes."}</p>
         ) : (
           <ul className="mt-3 list-disc pl-5 text-sm">
             {artifacts.map((a) => (
@@ -97,7 +97,7 @@ async function RunDetailContent({ params }: Props) {
           <p className="text-xs text-muted">Refresh the page to see latest logs.</p>
         </div>
         {logs.length === 0 ? (
-          <p className="mt-3 text-sm text-muted">No logs yet.</p>
+          <p className="mt-3 text-sm text-muted">{run.trigger === "LOCAL" ? "Console output was not uploaded with this local result." : "No logs yet."}</p>
         ) : (
           <pre className="mt-3 max-h-[480px] overflow-auto rounded bg-gray-950 p-3 text-xs text-gray-100 whitespace-pre-wrap">{logs.map((l) => `[${l.createdAt.toISOString()}] [${l.level}] ${l.message}`).join("\n")}</pre>
         )}

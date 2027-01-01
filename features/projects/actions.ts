@@ -2,7 +2,6 @@
 
 import { revalidatePath } from "next/cache";
 import { requireTechLead } from "../../lib/auth/session";
-import { roles } from "../../config/auth";
 import { pool } from "../../lib/db";
 import { recordActivity } from "../../lib/data/activity";
 import { getDefaultOrganizationId } from "../../lib/data/organization";
@@ -13,13 +12,13 @@ import {
   updateModule,
   updateProject,
 } from "../../lib/data/projects";
-import { projectPhases } from "../../lib/data/types";
-import { upsertProjectAssignment } from "../../lib/data/assignments";
+import { projectPhases, type ModuleAssignmentPhase } from "../../lib/data/types";
+import { upsertModuleAssignment, upsertProjectAssignment } from "../../lib/data/assignments";
 import { actionFailure, actionSuccess, type ActionState } from "../../lib/action-state";
 import { parseProjectSource } from "../../lib/projects/source";
 import { parseAndValidateRepoUrl } from "../../lib/repo-runs/git";
 import { provisionGithubRepoForTestHub } from "../../lib/repo-runs/github-ci-setup";
-import { ensureGithubTestingAssignmentBranch } from "../../lib/repo-runs/github-qa-branch";
+import { ensureGithubTestingAssignmentBranch, testingAssignmentBranchName } from "../../lib/repo-runs/github-qa-branch";
 import {
   parsePositiveId,
   parseEnum,
@@ -46,15 +45,8 @@ async function requireProject(projectId: number, techLeadId: string) {
   return (result.rowCount ?? 0) > 0;
 }
 
-async function validateProjectAssignee(assigneeId: number, phase: string, leadId: string) {
-  const allowedRoles: Record<string, string[]> = {
-    PLANNING: [roles.frontendEngineer, roles.backendEngineer, roles.tester, roles.designer],
-    DESIGN: [roles.designer],
-    PROGRAMMING: [roles.frontendEngineer, roles.backendEngineer],
-    TESTING: [],
-    COMPLETE: [],
-  };
-  if (String(assigneeId) === leadId && phase !== "TESTING" && phase !== "COMPLETE") {
+async function validateProjectAssignee(assigneeId: number, leadId: string) {
+  if (String(assigneeId) === leadId) {
     const lead = await pool.query("SELECT id, name FROM users WHERE id = $1 AND role = 'tech_lead' AND is_active = TRUE AND removed_at IS NULL", [assigneeId]);
     if (lead.rowCount) return String(lead.rows[0].name);
   }
@@ -62,8 +54,8 @@ async function validateProjectAssignee(assigneeId: number, phase: string, leadId
     "SELECT id, name, role FROM users WHERE id = $1 AND is_active = TRUE AND removed_at IS NULL AND team_lead_id = $2",
     [assigneeId, leadId],
   );
-  if (!result.rowCount || !allowedRoles[phase]?.includes(String(result.rows[0].role))) {
-    throw new ValidationError(`Select an active team member who matches the ${phase.toLowerCase()} phase.`);
+  if (!result.rowCount) {
+    throw new ValidationError("Select an active employee from your team.");
   }
   return String(result.rows[0].name);
 }
@@ -85,7 +77,7 @@ export async function createProjectAction(
     const organizationId = await getDefaultOrganizationId();
     const assigneeValue = String(formData.get("assigneeId") ?? "").trim();
     const assigneeId = assigneeValue ? parsePositiveId(assigneeValue, "assigneeId") : null;
-    const assigneeName = assigneeId !== null ? await validateProjectAssignee(assigneeId, phase, admin.id) : null;
+    const assigneeName = assigneeId !== null ? await validateProjectAssignee(assigneeId, admin.id) : null;
 
     const project = await createProject({
       organizationId,
@@ -242,7 +234,7 @@ export async function updateProjectAction(
     if (status !== "ACTIVE" && status !== "ARCHIVED") {
       throw new ValidationError("Status is invalid.");
     }
-    const assigneeName = assigneeId !== null ? await validateProjectAssignee(assigneeId, phase, admin.id) : null;
+    const assigneeName = assigneeId !== null ? await validateProjectAssignee(assigneeId, admin.id) : null;
 
     const before = existing.rows[0] as { name: string; code: string; description: string; status: string; phase: string };
     const changes: Record<string, { from: string; to: string }> = {};
@@ -425,22 +417,169 @@ export async function updateModuleAction(
     const code = readCode(formData, "code");
     const description = readText(formData, "description", { max: 2000 });
     const phase = parseEnum(formData.get("phase"), projectPhases, "phase");
+    const rawAssigneeId = String(formData.get("assigneeId") ?? "").trim();
     if (!(await requireProject(projectId, lead.id))) return actionFailure("Project not found in your team.");
 
     const beforeResult = await pool.query(
-      "SELECT name, code, description, phase FROM modules WHERE id = $1 AND project_id = $2 AND is_active = TRUE",
+      `SELECT m.name, m.code, m.description, m.phase, p.source_type, p.source_location
+         FROM modules m JOIN projects p ON p.id = m.project_id
+        WHERE m.id = $1 AND m.project_id = $2 AND m.is_active = TRUE`,
       [moduleId, projectId],
     );
     if (!beforeResult.rowCount) return actionFailure("Module not found in this project.");
-    const before = beforeResult.rows[0] as { name: string; code: string; description: string; phase: string };
+    const before = beforeResult.rows[0] as { name: string; code: string; description: string; phase: string; source_type: string | null; source_location: string | null };
     const changes: Record<string, { from: string; to: string }> = {};
+    let setupNote = "";
     if (String(before.name) !== name) changes.name = { from: String(before.name), to: name };
     if (String(before.code) !== code) changes.code = { from: String(before.code), to: code };
     if (String(before.description ?? "") !== description) changes.description = { from: String(before.description ?? ""), to: description };
     if (String(before.phase) !== phase) changes.phase = { from: String(before.phase), to: phase };
 
+    let selectedAssignee: { id: number; name: string; role: string } | undefined;
+    if (rawAssigneeId) {
+      const assigneeId = parsePositiveId(rawAssigneeId, "assigneeId");
+      const assigneeResult = await pool.query(
+        `SELECT id, name, role FROM users
+          WHERE id = $1 AND is_active = TRUE AND removed_at IS NULL
+            AND ((team_lead_id = $2 AND role IN ('frontend_engineer', 'backend_engineer', 'tester', 'designer'))
+              OR (id = $2 AND role = 'tech_lead'))`,
+        [assigneeId, lead.id],
+      );
+      selectedAssignee = assigneeResult.rows[0] as typeof selectedAssignee;
+      if (!selectedAssignee) return actionFailure("Choose an active member of your team or yourself.");
+    }
+
     const updatedModule = await updateModule({ projectId, moduleId, name, code, description, phase });
     if (!updatedModule) return actionFailure("Module not found in this project.");
+
+    const previousAssigneeResult = await pool.query(
+      `SELECT ta.assignee_id, ta.phase, u.name
+         FROM test_assignments ta
+         JOIN users u ON u.id = ta.assignee_id
+        WHERE ta.module_id = $1 AND ta.project_id = $2 AND ta.is_active = TRUE
+        ORDER BY ta.updated_at DESC, ta.id DESC`,
+      [moduleId, projectId],
+    );
+    const previousAssignee = previousAssigneeResult.rows[0] as { assignee_id: number; phase: string; name: string } | undefined;
+    let nextAssigneeName = "";
+    let nextAssignmentPhase: ModuleAssignmentPhase | null = null;
+    let nextAssigneeRole = "";
+
+    if (rawAssigneeId) {
+      const assigneeId = parsePositiveId(rawAssigneeId, "assigneeId");
+      const assignee = selectedAssignee!;
+      nextAssigneeName = String(assignee.name);
+      nextAssigneeRole = assignee.role;
+      const phaseByRole: Record<string, ModuleAssignmentPhase> = {
+        designer: "DESIGN",
+        frontend_engineer: "FRONTEND",
+        backend_engineer: "BACKEND",
+        tester: "TESTING",
+        tech_lead: "TESTING",
+      };
+      nextAssignmentPhase = phaseByRole[assignee.role];
+      if (!nextAssignmentPhase) return actionFailure("The selected member cannot be assigned to this module.");
+      await pool.query(
+        `UPDATE test_assignments SET is_active = FALSE, updated_at = now()
+          WHERE module_id = $1 AND project_id = $2 AND is_active = TRUE
+            AND (assignee_id <> $3 OR phase <> $4)`,
+        [moduleId, projectId, assigneeId, nextAssignmentPhase],
+      );
+      if (!previousAssigneeResult.rows.some((row) => String(row.assignee_id) === String(assigneeId) && String(row.phase) === nextAssignmentPhase)) {
+        await upsertModuleAssignment({
+          projectId,
+          moduleId,
+          assigneeId,
+          assignedBy: Number(lead.id),
+          status: "NOT_STARTED",
+          dueDate: null,
+          note: "Assigned from module details",
+          phase: nextAssignmentPhase,
+        });
+      }
+      if (nextAssignmentPhase === "TESTING" && (nextAssigneeRole === "tester" || nextAssigneeRole === "tech_lead")) {
+        const existingTestingAssignments = await pool.query(
+          `SELECT id, tester_id FROM testing_assignments
+            WHERE project_id = $1 AND module_id = $2 AND scope = 'MODULE' AND is_active = TRUE
+            ORDER BY created_at DESC, id DESC`,
+          [projectId, moduleId],
+        );
+        const existingForAssignee = existingTestingAssignments.rows.find((row) => String(row.tester_id) === String(assigneeId));
+        if (!existingForAssignee) {
+          await pool.query(
+            `UPDATE testing_assignments SET is_active = FALSE, updated_at = now()
+              WHERE project_id = $1 AND module_id = $2 AND scope = 'MODULE' AND is_active = TRUE`,
+            [projectId, moduleId],
+          );
+          const testPlan = `Run the available tests for the ${String(before.name)} module and submit the results and any findings.`;
+          const createdTestingAssignment = await pool.query(
+            `INSERT INTO testing_assignments
+              (project_id, module_id, scope, tester_id, assigned_by, test_types, instructions)
+             VALUES ($1, $2, 'MODULE', $3, $4, ARRAY['UNIT']::text[], $5)
+             RETURNING id`,
+            [projectId, moduleId, assigneeId, Number(lead.id), testPlan],
+          );
+          const testingAssignmentId = Number(createdTestingAssignment.rows[0].id);
+          const branchName = testingAssignmentBranchName(testingAssignmentId);
+          await pool.query("UPDATE testing_assignments SET branch_name = $2 WHERE id = $1", [testingAssignmentId, branchName]);
+          await recordActivity(pool, {
+            actorId: lead.id,
+            entityType: "testing_assignment",
+            entityId: testingAssignmentId,
+            action: "testing_assignment.created",
+            details: {
+              projectId,
+              moduleId,
+              moduleName: String(before.name),
+              scope: "MODULE",
+              testerId: assigneeId,
+              testerName: nextAssigneeName,
+              testTypes: ["UNIT"],
+              branchName,
+              source: "module_assignee_dropdown",
+            },
+          });
+
+          if (before.source_type === "GIT" && before.source_location) {
+            try {
+              const repo = parseAndValidateRepoUrl(String(before.source_location));
+              if (repo.provider === "github") {
+                await provisionGithubRepoForTestHub(repo, projectId);
+                const preparedBranch = await ensureGithubTestingAssignmentBranch(repo, testingAssignmentId);
+                await pool.query("UPDATE testing_assignments SET branch_name = $2 WHERE id = $1", [testingAssignmentId, preparedBranch]);
+                await recordActivity(pool, {
+                  actorId: lead.id,
+                  entityType: "project",
+                  entityId: projectId,
+                  action: "project.github_ci_configured",
+                  details: { owner: repo.owner, repo: repo.repo, source: "module_assignee_dropdown" },
+                });
+              }
+            } catch {
+              setupNote = " The tester can still clone the default branch and submit a local test run from the assignment.";
+            }
+          }
+        }
+      }
+    } else {
+      await pool.query(
+        `UPDATE test_assignments SET is_active = FALSE, updated_at = now()
+          WHERE module_id = $1 AND project_id = $2 AND is_active = TRUE`,
+        [moduleId, projectId],
+      );
+    }
+
+    const previousAssigneeName = previousAssignee ? String(previousAssignee.name) : "Not assigned";
+    const nextAssigneeLabel = nextAssigneeName || "Not assigned";
+    const nextAssigneeId = rawAssigneeId || "";
+    const assignmentChanged = rawAssigneeId
+      ? !previousAssignee
+        || String(previousAssignee.assignee_id) !== nextAssigneeId
+        || String(previousAssignee.phase) !== String(nextAssignmentPhase)
+      : previousAssigneeResult.rows.length > 0;
+    if (assignmentChanged) {
+      changes.assignedTo = { from: previousAssigneeName, to: nextAssigneeLabel };
+    }
     if (Object.keys(changes).length > 0) {
       await recordActivity(pool, {
         actorId: lead.id,
@@ -450,10 +589,43 @@ export async function updateModuleAction(
         details: { projectId, moduleId: updatedModule.id, code: updatedModule.code, name: updatedModule.name, changes },
       });
     }
+    if (assignmentChanged) {
+      const assignmentResult = rawAssigneeId
+        ? await pool.query(
+            `SELECT id FROM test_assignments
+              WHERE module_id = $1 AND project_id = $2 AND assignee_id = $3 AND phase = $4 AND is_active = TRUE
+              ORDER BY id DESC LIMIT 1`,
+            [moduleId, projectId, Number(rawAssigneeId), nextAssignmentPhase],
+          )
+        : null;
+      await recordActivity(pool, {
+        actorId: lead.id,
+        entityType: "module",
+        entityId: updatedModule.id,
+        action: rawAssigneeId ? "module_assignment.saved" : "module_assignment.removed",
+        details: {
+          projectId,
+          moduleId: updatedModule.id,
+          moduleName: updatedModule.name,
+          moduleCode: updatedModule.code,
+          assigneeId: rawAssigneeId || null,
+          assigneeName: nextAssigneeLabel,
+          previousAssigneeName,
+          phase: nextAssignmentPhase,
+          assignmentId: assignmentResult?.rows[0]?.id ?? null,
+        },
+      });
+    }
     revalidatePath(`/projects/${projectId}`);
+    revalidatePath(`/projects/${projectId}/modules/${moduleId}`);
     revalidatePath("/projects");
     revalidatePath("/work");
-    return actionSuccess("Module updated.");
+    revalidatePath("/dashboard");
+    revalidatePath("/my-dashboard");
+    revalidatePath("/testing-assignments");
+    revalidatePath("/team");
+    if (rawAssigneeId) revalidatePath(`/team/${rawAssigneeId}`);
+    return actionSuccess(`Module updated.${setupNote}`);
   } catch (error) {
     return actionFailure(message(error));
   }

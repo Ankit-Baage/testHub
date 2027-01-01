@@ -78,6 +78,16 @@ The worker is a separate process; it executes only server-allowlisted commands a
 | `npm run hash-password` | Print a bcrypt hash for a password (hash only) |
 | `npm run worker` | Start BullMQ run worker (separate process) |
 
+## DevQ local result sharing
+
+When a project has no GitHub CI setup, a tester can run `npm test` during development and use the copied command from the assignment, for example:
+
+```bash
+npx devq share --project PROJECT_CODE --module MODULE_CODE
+```
+
+The DevQ command signs the user in through the DevQ website, runs `npm test`, and saves a new local run for every share. Omitting `--module` records a project-level run and does not change a module assignment. A matching project/module assignment is submitted to the lead for review; otherwise the run is still saved at the selected scope. The standalone CLI source is in `packages/devq-cli`; the npm package must be published before testers can use the short `npx devq` command.
+
 ## Auth model (Phase 2+)
 
 - Login is email + password. The UI never offers sign-up or admin self-registration.
@@ -274,6 +284,16 @@ Example body (the workflow should construct success/failure event and omit unava
 - **No test found**: repository has no runnable `npm test` script (Step 4 is skipped with this reason).
 - **CANCELLED**: run was cancelled or timed out.
 
+### Local runs for testing assignments
+
+- Assigned testers and the owning Tech Lead can choose **Run locally** from a testing assignment. TestHub issues a one-time token scoped to that assignment and user; it expires after two hours and can submit one result.
+- From the cloned repository root, use the command shown by TestHub. It downloads `devcrew-local-runner.mjs` into the operating system's temp folder and starts it. The runner uses the repository's `npm test` script with `CI=true`; a different command can be supplied with `--cmd "your test command"`.
+- Module assignments target `tests/<lowercase-module-code>/` by default, and also check `src/tests/<lowercase-module-code>/`. Whole-project assignments run the repository's full test script. The target folder must exist before the local run starts.
+- The runner asks for the one-time token before starting tests. It sends status, parsed test counts when available, duration, branch, commit, and the TestHub user who issued the token. Source files and console output stay on the tester's computer. Local results are labeled separately from GitHub Actions.
+- Local execution doesn't need a GitHub write token, push access, or GitHub Actions. The tester still needs authorized access to the repository or an authorized local copy of its code.
+- A local run is saved on the testing assignment. It doesn't approve the assignment or submit the tester's written findings; the tester can still use **Submit report**, and the Tech Lead reviews the report and local/CI results as usual.
+- Apply `db/migrations/025_local_runner_tokens.sql` before using this flow. Local setup can apply it with `npm run db:setup`; hosted databases need the migration through the deployment's normal database migration process.
+
 ### What is already automated / what can be automated next
 
 Already automated:
@@ -284,6 +304,7 @@ Already automated:
 - Auto-refresh of the run detail page while a run is active.
 - DevCrew's own minimum gate (`npm run gate:minimum`) and local scheduled runs via `/schedules`.
 - Inbound CI results via `/api/webhooks/ci` (record-only).
+- Local assignment test runs submitted with an assignment-scoped token via `/api/local-runs`.
 
 Useful next automations (not in this MVP):
 - Scheduled repo runs: start the same repo branch on a fixed interval.

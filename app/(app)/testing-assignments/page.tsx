@@ -24,7 +24,7 @@ async function TestingAssignmentsContent() {
       <div className="ui-card p-4"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Active work</p><p className="mt-1 text-2xl font-bold text-ink">{activeWork}</p></div>
       <div className="ui-card p-4"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Awaiting review</p><p className="mt-1 text-2xl font-bold text-ink">{pendingReview}</p></div>
     </div>
-    <TestingAssignmentsPanel assignments={assignments} canReview={isLead} isTester={isTester} currentUserId={user.id} title={isLead ? "Team testing assignments" : "Assigned testing work"} showOpenWorkLink={false} />
+    <TestingAssignmentsPanel assignments={assignments} canReview={isLead} isTester={isTester} currentUserId={user.id} title={isLead ? "Team testing assignments" : "Assigned testing work"} showOpenWorkLink={false} showActions={false} showRepositoryControls={false} summaryOnly />
   </main>;
 }
 

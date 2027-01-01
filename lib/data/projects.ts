@@ -206,24 +206,35 @@ export async function createProject(input: {
   sourceLocation?: string | null;
   phase?: ProjectPhase;
 }): Promise<ProjectRow> {
-  const result = await pool.query(
-    `INSERT INTO projects (organization_id, name, code, description, created_by, tech_lead_id, source_type, source_location, phase)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-     RETURNING id, name, code, description, status, is_active,
-               source_type, source_location, phase, created_at, updated_at`,
-    [
-      input.organizationId,
-      input.name,
-      input.code,
-      input.description,
-      input.createdBy,
-      input.techLeadId ?? null,
-      input.sourceType ?? null,
-      input.sourceLocation ?? null,
-      input.phase ?? "PLANNING",
-    ],
-  );
-  return mapProject(result.rows[0]);
+  const client = await pool.connect();
+  try {
+    await client.query("BEGIN");
+    const result = await client.query(
+      `INSERT INTO projects (organization_id, name, code, description, created_by, tech_lead_id, source_type, source_location, phase)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+       RETURNING id, name, code, description, status, is_active,
+                 source_type, source_location, phase, created_at, updated_at`,
+      [
+        input.organizationId,
+        input.name,
+        input.code,
+        input.description,
+        input.createdBy,
+        input.techLeadId ?? null,
+        input.sourceType ?? null,
+        input.sourceLocation ?? null,
+        input.phase ?? "PLANNING",
+      ],
+    );
+    const project = mapProject(result.rows[0]);
+    await client.query("COMMIT");
+    return project;
+  } catch (error) {
+    await client.query("ROLLBACK").catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
 }
 
 export async function updateProject(input: {

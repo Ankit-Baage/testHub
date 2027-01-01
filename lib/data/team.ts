@@ -80,13 +80,13 @@ export async function listAssignableTeamMembers(user: { id: string; role: string
   const result = isAdmin(user.role)
     ? await pool.query(
         `SELECT ${TEAM_USER_COLUMNS} FROM users
-          WHERE role IN ('frontend_engineer', 'backend_engineer', 'tester', 'designer')
+          WHERE role NOT IN ('admin', 'tech_lead')
             AND is_active = TRUE AND removed_at IS NULL
           ORDER BY name ASC, id ASC`,
       )
     : await pool.query(
         `SELECT ${TEAM_USER_COLUMNS} FROM users
-          WHERE role IN ('frontend_engineer', 'backend_engineer', 'tester', 'designer')
+          WHERE role NOT IN ('admin', 'tech_lead')
             AND is_active = TRUE AND team_lead_id = $1 AND removed_at IS NULL
           ORDER BY name ASC, id ASC`,
         [user.id],

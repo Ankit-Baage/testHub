@@ -2,8 +2,9 @@
 
 import Link from "next/link";
 import { useActionState } from "react";
-import { ArrowLeft, Check, Clock, Lock, XCircle } from "lucide-react";
+import { ArrowLeft, Check, Clock, Lock } from "lucide-react";
 import { DevCrewMark } from "../../components/brand/DevCrewMark";
+import { ActionStateToast } from "../../components/ui/ToastProvider";
 import { DevCrewWordmark } from "../../components/brand/DevCrewWordmark";
 import { idleActionState } from "../../lib/action-state";
 import { resetPasswordAction } from "./actions";
@@ -31,6 +32,7 @@ export function ResetPasswordForm({
       </div>
 
       <form action={formAction} className="ui-card space-y-5 p-7 sm:p-8">
+        <ActionStateToast state={state} />
         <fieldset disabled={pending} className="contents">
           <div>
             <h2 className="text-lg font-semibold tracking-tight text-ink">Choose a new password</h2>
@@ -79,16 +81,6 @@ export function ResetPasswordForm({
             </div>
           </div>
         </fieldset>
-
-        {state.message && (
-          <div
-            role="alert"
-            className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-danger-soft p-3.5 text-xs font-medium leading-relaxed text-danger"
-          >
-            <XCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-            <span>{state.message}</span>
-          </div>
-        )}
 
         <button type="submit" disabled={pending} className="ui-btn w-full py-2.5">
           {pending ? (

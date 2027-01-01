@@ -1,16 +1,14 @@
 "use client";
 
+import Link from "next/link";
+import { ArrowUpRight } from "lucide-react";
 import { createUiColumnHelper, DataTable, type UiColumnDef } from "../../../components/ui/DataTable";
 import { StatusBadge } from "../../../components/ui/StatusBadge";
-import { ActionForm } from "../../../components/ui/ActionForm";
-import { ModuleEditModal } from "./ModuleEditModal";
-import { ModuleAssignModal } from "./ModuleAssignModal";
-import { TestingAssignmentCreateModal } from "../../../features/testing-assignments/TestingAssignmentCreateModal";
-import { startRepoRunAction } from "../../../features/repo-runs/actions";
 import { modulePhaseLabels } from "../../../lib/data/types";
+import { ModuleAssigneeSelect } from "./ModuleAssigneeSelect";
 
-type Member = { id: string; name: string; designation: string; role: string; isSelf?: boolean };
-type Project = { id: number; name: string; code: string; sourceType: string | null; sourceLocation: string | null };
+type AssignableMember = { id: string; name: string; designation: string; role: string };
+
 export type ProjectModuleTableRow = {
   id: number;
   projectId: number;
@@ -22,34 +20,47 @@ export type ProjectModuleTableRow = {
   createdAt: string;
   completedAt: string;
   assignedNames: string[];
-  hasTestAssignment: boolean;
+  assignedMemberId?: string;
 };
 
 const helper = createUiColumnHelper<ProjectModuleTableRow>();
 
 export function ProjectModulesTable({
-  project,
+  projectId,
   modules,
-  canAssign,
-  admin,
-  members,
-  testers,
+  assignableMembers,
 }: {
-  project: Project;
+  projectId: number;
   modules: ProjectModuleTableRow[];
-  canAssign: boolean;
-  admin: boolean;
-  members: Member[];
-  testers: { id: string; name: string; designation: string; isSelf?: boolean }[];
+  assignableMembers?: AssignableMember[];
 }) {
-  const hasActions = canAssign || (admin && Boolean(project.sourceLocation));
   const columns: UiColumnDef<ProjectModuleTableRow>[] = [
     helper.accessor((row) => `${row.name} ${row.code} ${row.description}`, {
       id: "module",
       header: "Module",
-      cell: ({ row }) => <div className="min-w-44"><p className="font-semibold text-ink">{row.original.name}</p><p className="mt-0.5 font-mono text-xs text-muted">{row.original.code}</p>{row.original.description && <p className="mt-1 max-w-sm text-xs text-muted">{row.original.description}</p>}</div>,
+      cell: ({ row }) => {
+        const moduleRecord = row.original;
+        return <div className="flex justify-center">
+          <div className="w-fit min-w-48 max-w-sm text-left">
+          <Link href={`/projects/${projectId}/modules/${moduleRecord.id}`} className="group inline-flex items-center gap-1.5 font-semibold text-ink hover:text-brand">
+            {moduleRecord.name}<ArrowUpRight className="h-3.5 w-3.5 text-brand opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />
+          </Link>
+          <p className="mt-0.5 font-mono text-xs text-muted">{moduleRecord.code}</p>
+          {moduleRecord.description && <p className="mt-1 max-w-sm text-xs leading-5 text-muted">{moduleRecord.description}</p>}
+          </div>
+        </div>;
+      },
     }),
-    helper.accessor((row) => modulePhaseLabels[row.phase] ?? row.phase, { id: "phase", header: "Phase" }),
+    helper.accessor((row) => modulePhaseLabels[row.phase] ?? row.phase, { id: "phase", header: "Module phase" }),
+    helper.accessor((row) => row.assignedNames.join(" "), {
+      id: "assignedTo",
+      header: "Assigned to",
+      cell: ({ row }) => assignableMembers
+        ? <ModuleAssigneeSelect module={{ ...row.original, assignedMemberId: row.original.assignedMemberId }} members={assignableMembers} />
+        : row.original.assignedNames.length
+          ? <div className="min-w-32 text-sm font-medium text-ink">{row.original.assignedNames.join(", ")}</div>
+          : <span className="text-sm text-muted">Not assigned</span>,
+    }),
     helper.accessor("createdAt", { header: "Created" }),
     helper.accessor("completedAt", { header: "Completed", cell: ({ getValue }) => getValue() || "—" }),
     helper.accessor((row) => row.isActive ? "ACTIVE" : "INACTIVE", {
@@ -57,45 +68,22 @@ export function ProjectModulesTable({
       header: "Status",
       cell: ({ row }) => <StatusBadge value={row.original.isActive ? "ACTIVE" : "INACTIVE"} label={row.original.isActive ? "Active" : "Inactive"} />,
     }),
-    helper.accessor((row) => row.assignedNames.join(", ") || "Not assigned", {
-      id: "assignedTo",
-      header: "Assigned to",
-      cell: ({ row }) => <span className="block min-w-32 max-w-64 text-sm text-ink">{row.original.assignedNames.join(", ") || "Not assigned"}</span>,
-    }),
-    ...(hasActions ? [helper.display({
+    helper.display({
       id: "actions",
-      header: "Actions",
-      cell: ({ row }) => {
-        const mod = row.original;
-        return <div className="flex min-w-56 flex-wrap gap-2">
-          {canAssign && mod.isActive && <>
-            <ModuleEditModal module={{ id: mod.id, projectId: project.id, name: mod.name, code: mod.code, description: mod.description, phase: mod.phase }} />
-            {mod.phase === "TESTING" ? <TestingAssignmentCreateModal
-              projects={[{ id: project.id, name: project.name, code: project.code }]}
-              modules={[{ id: mod.id, projectId: project.id, name: mod.name, code: mod.code }]}
-              testers={testers}
-              initialProjectId={project.id}
-              initialModuleId={mod.id}
-              triggerLabel={mod.hasTestAssignment ? "Test Assigned" : "Assign testing"}
-            /> : <ModuleAssignModal projectId={project.id} module={{ id: mod.id, name: mod.name, code: mod.code }} members={members} />}
-          </>}
-          {(canAssign || admin) && project.sourceLocation && mod.isActive && <ActionForm action={startRepoRunAction} submitLabel="Run module test" pendingLabel="Starting..." size="sm">
-            <input type="hidden" name="projectId" value={project.id} />
-            <input type="hidden" name="moduleId" value={mod.id} />
-            <input type="hidden" name="sourceType" value={project.sourceType ?? "GIT"} />
-            {project.sourceType === "LOCAL" ? <input type="hidden" name="localPath" value={project.sourceLocation} /> : <><input type="hidden" name="repoUrl" value={project.sourceLocation} /><input type="hidden" name="branch" value="qa/tests" /><input type="hidden" name="defaultBranch" value="main" /></>}
-          </ActionForm>}
-        </div>;
-      },
-    })] : []),
+      header: "Details",
+      cell: ({ row }) => <Link href={`/projects/${projectId}/modules/${row.original.id}`} className="ui-btn-secondary min-h-9 px-3 text-xs no-underline">View details <ArrowUpRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>,
+    }),
   ];
 
   return <DataTable
     data={modules}
     columns={columns}
     getRowId={(row) => String(row.id)}
+    getRowHref={(row) => `/projects/${projectId}/modules/${row.id}`}
+    getRowLabel={(row) => `Open ${row.name} module details`}
     caption="Project modules"
-    searchPlaceholder="Search module name, code, phase, or assignee..."
+    centered
+    searchPlaceholder="Search module, code, phase, or assignee..."
     emptyTitle="No modules found"
     emptyDescription="Add a module to this project to track its phase and assignments."
     bare

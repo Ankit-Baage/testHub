@@ -5,6 +5,7 @@ import { useActionState, useRef, useState, type FormEvent, type KeyboardEvent } 
 import { Code2, Database, Eye, EyeOff, Loader2, Lock, Mail, Palette, ShieldCheck } from "lucide-react";
 import { DevCrewWordmark } from "../../components/brand/DevCrewWordmark";
 import { DevCrewMark } from "../../components/brand/DevCrewMark";
+import { ActionStateToast } from "../../components/ui/ToastProvider";
 import { loginWithStateAction, type LoginActionState } from "./actions";
 import { TeamIllustration } from "./TeamIllustration";
 
@@ -97,14 +98,11 @@ export function LoginForm() {
 
       <form action={formAction} onSubmit={handleSubmit} noValidate aria-busy={pending}
         className="space-y-5 p-6 text-[#12354e] md:p-10 lg:flex lg:flex-col lg:justify-center lg:p-12">
+        <ActionStateToast state={state} />
         <div className="hidden lg:block">
           <h1 className="text-3xl font-bold tracking-tight">Welcome back</h1>
           <p className="mt-1 text-sm text-slate-600">Your team and your work are right where you left them.</p>
         </div>
-
-        {state.errorCode && state.message && !pending && (
-          <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-800">{state.message}</p>
-        )}
 
         <div>
           <label htmlFor="email" className="mb-2 block text-sm font-semibold">Email address</label>

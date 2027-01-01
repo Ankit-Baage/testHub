@@ -7,7 +7,7 @@ import { ConnectivityFallback } from "../../../../components/ui/ConnectivityFall
 import { Collapsible } from "../../../../components/ui/Collapsible";
 import { StatusBadge } from "../../../../components/ui/StatusBadge";
 import { RecordTable } from "../../../../components/ui/RecordTable";
-import { listModuleChangeHistory, listProjectChangeHistory, type ProjectChangeHistoryRow } from "../../../../lib/data/activity";
+import { listProjectChangeHistory, type ProjectChangeHistoryRow } from "../../../../lib/data/activity";
 import { requireUser } from "../../../../lib/auth/session";
 import { isAdmin, isTechLead, roles } from "../../../../config/auth";
 import { getProjectById, listModulesForUser } from "../../../../lib/data/projects";
@@ -18,6 +18,7 @@ import { listRunReportFiles } from "../../../../lib/data/run-reports";
 import { formatStatus, moduleAssignmentPhaseLabels, modulePhaseLabels, projectPhaseLabels } from "../../../../lib/data/types";
 import { ActionForm } from "../../../../components/ui/ActionForm";
 import { RepoCloneButton } from "../../../../components/ui/RepoCloneButton";
+import { CloneTestingRepositoryButton } from "../../../../features/testing-assignments/CloneTestingRepositoryButton";
 import { ProjectEditModal } from "../../../../modules/lead/projects/ProjectEditModal";
 import { ModuleCreateModal } from "../../../../modules/lead/projects/ModuleCreateModal";
 import { ProjectModulesTable } from "../../../../modules/lead/projects/ProjectModulesTable";
@@ -132,12 +133,11 @@ async function ProjectDetailContent({ params }: Props) {
     listPublishedTestingReportsForUser(user.id, projectId),
     listRepoRunsForProject(user, projectId, 20),
   ]);
-  const [projectHistory, moduleHistory] = await Promise.all([
-    listProjectChangeHistory(projectId),
-    listModuleChangeHistory(projectId, modules.map((module) => module.id)),
-  ]);
+  const projectHistory = await listProjectChangeHistory(projectId);
+  const hasGithubCiSetup = projectHistory.some((entry) => entry.action === "project.github_ci_configured");
+  const projectOnlyRuns = repoRuns.filter((run) => run.moduleId === null);
   const repoRunsWithDetails = await Promise.all(
-    repoRuns.map(async (run) => ({
+    projectOnlyRuns.map(async (run) => ({
       run,
       steps: await listRepoRunSteps(run.id),
       reportFiles: listRunReportFiles(run),
@@ -158,16 +158,9 @@ async function ProjectDetailContent({ params }: Props) {
       designation: member.designation,
       isSelf: member.role === roles.techLead && member.id === user.id,
     }));
-  const testingAssigneesByModule = new Map<number, string[]>();
   const projectTesters = [...new Set(testingAssignments
     .filter((assignment) => assignment.scope === "PROJECT")
     .map((assignment) => assignment.testerName))];
-  for (const assignment of testingAssignments) {
-    if (assignment.scope !== "MODULE" || assignment.moduleId === null) continue;
-    const assignees = testingAssigneesByModule.get(assignment.moduleId) ?? [];
-    if (!assignees.includes(assignment.testerName)) assignees.push(assignment.testerName);
-    testingAssigneesByModule.set(assignment.moduleId, assignees);
-  }
   const moduleAssignmentSummary = new Map<number, { assignees: string[]; completedAt: Date | null }>();
   for (const mod of modules) {
     const assignments = activeModuleAssignments.filter((assignment) => assignment.moduleId === mod.id);
@@ -242,7 +235,13 @@ async function ProjectDetailContent({ params }: Props) {
             <span>Modules <span className="font-medium text-ink">{modules.length}</span></span>
           </div>
           <div className="flex shrink-0 flex-wrap items-center gap-3">
-            {project.sourceType === "GIT" && project.sourceLocation && <RepoCloneButton projectId={project.id} repoUrl={project.sourceLocation} />}
+            {project.sourceType === "GIT" && project.sourceLocation && (user.role === roles.tester
+              ? <CloneTestingRepositoryButton
+                  repoUrl={project.sourceLocation}
+                  branchName={testingAssignments.length === 1 ? testingAssignments[0].branchName : "qa/tests"}
+                  githubCiConfigured={hasGithubCiSetup}
+                />
+              : <RepoCloneButton projectId={project.id} repoUrl={project.sourceLocation} />)}
             {project.sourceLocation && (canAssign || admin) && (
               <ActionForm action={startRepoRunAction} submitLabel="Run project test" pendingLabel="Starting..." className="shrink-0">
                 <input type="hidden" name="projectId" value={project.id} />
@@ -256,6 +255,12 @@ async function ProjectDetailContent({ params }: Props) {
             )}
           </div>
         </div>
+        {user.role === roles.tester && project.sourceType === "GIT" && project.sourceLocation && <p className="mt-3 rounded-xl border border-brand/15 bg-brand-soft/30 px-3 py-2.5 text-xs leading-relaxed text-muted">
+          {hasGithubCiSetup
+            ? <>GitHub Actions is set up for this project. Clone locally to write and run tests; pushes on the assignment branch will report back to TestHub.</>
+            : <>GitHub Actions is not set up for this project yet. Clone the repository locally, run the tests, and submit the result through the local run flow.</>}
+          {testingAssignments.length > 1 && <> For a specific assignment branch, use <span className="font-semibold text-ink">Clone locally</span> on that testing assignment.</>}
+        </p>}
       </section>
 
       <section className="ui-card overflow-hidden">
@@ -269,10 +274,11 @@ async function ProjectDetailContent({ params }: Props) {
       {modules.length === 0 ? (
           <p className="p-5 text-sm text-muted">{admin || canAssign ? "No modules have been added to this project yet." : "No modules assigned to you in this project."}</p>
         ) : <ProjectModulesTable
-          project={{ id: project.id, name: project.name, code: project.code, sourceType: project.sourceType, sourceLocation: project.sourceLocation }}
+          projectId={project.id}
+          assignableMembers={canAssign ? assignableMembers : undefined}
           modules={modules.map((mod) => {
             const summary = moduleAssignmentSummary.get(mod.id);
-            const moduleTesters = testingAssigneesByModule.get(mod.id) ?? [];
+            const activeAssignments = activeModuleAssignments.filter((assignment) => assignment.moduleId === mod.id);
             return {
               id: mod.id,
               projectId: project.id,
@@ -283,23 +289,19 @@ async function ProjectDetailContent({ params }: Props) {
               isActive: mod.isActive,
               createdAt: mod.createdAt.toISOString().slice(0, 10),
               completedAt: summary?.completedAt?.toISOString().slice(0, 10) ?? "",
-              assignedNames: moduleTesters.length ? moduleTesters : summary?.assignees ?? [],
-              hasTestAssignment: moduleTesters.length > 0,
+              assignedNames: [...new Set(activeAssignments.map((assignment) => assignment.assigneeName))],
+              assignedMemberId: activeAssignments[0]?.assigneeId,
             };
           })}
-          canAssign={canAssign}
-          admin={admin}
-          members={assignableMembers}
-          testers={testingMembers}
         />}
       </section>
 
-      <TestingReportsPanel assignments={testingAssignments} publishedReports={publishedTestingReports} />
+      <TestingReportsPanel
+        assignments={testingAssignments.filter((assignment) => assignment.scope === "PROJECT")}
+        publishedReports={publishedTestingReports.filter((report) => report.scope === "PROJECT")}
+      />
 
-      <div className="space-y-5">
-        <ChangeHistoryPanel title="Project Change History" rows={projectHistory} />
-        <ChangeHistoryPanel title="Module Change History" rows={moduleHistory} moduleNames={new Map(modules.map((module) => [module.id, module.name]))} />
-      </div>
+      <ChangeHistoryPanel title="Project Change History" rows={projectHistory} />
 
       <section className="ui-card p-4">
         <div className="flex items-center justify-between gap-3">

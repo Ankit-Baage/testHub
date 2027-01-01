@@ -7,7 +7,7 @@ import { idleActionState } from "../../lib/action-state";
 import { createTestingAssignmentAction } from "./actions";
 import { SelectField } from "../../components/ui/SelectField";
 import { TextAreaField } from "../../components/ui/TextAreaField";
-import { StatusAlert } from "../../components/ui/StatusAlert";
+import { ActionStateToast } from "../../components/ui/ToastProvider";
 import { testingTypeLabels, testingTypes, type TestingType } from "../../lib/data/types";
 
 type Member = { id: string; name: string; designation: string; isSelf?: boolean };
@@ -65,6 +65,7 @@ export function TestingAssignmentCreateModal({
   const project = projects.find((item) => String(item.id) === projectId);
   const hasModuleOptions = projectModules.length > 0;
   return <>
+    <ActionStateToast state={state} />
     <button ref={triggerRef} type="button" aria-haspopup="dialog" onClick={() => setOpen(true)} className="ui-btn-secondary min-h-9 px-3 text-xs"><ClipboardCheck className="h-3.5 w-3.5" aria-hidden="true" /> {triggerLabel}</button>
     {open && createPortal(
       <div role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget && !pendingRef.current) setOpen(false); }} className="fixed inset-0 z-[200] flex items-center justify-center overflow-y-auto bg-slate-950/55 p-3 backdrop-blur-sm sm:p-5 lg:left-[268px]">
@@ -89,7 +90,6 @@ export function TestingAssignmentCreateModal({
               </fieldset>
               <TextAreaField id="testing-instructions" name="instructions" label="Instructions" required maxLength={4000} rows={3} placeholder={`What should be checked in ${scope === "MODULE" ? projectModules[0]?.name ?? "this module" : project?.name ?? "this project"}?`} />
             </fieldset>
-            {state.message && <StatusAlert tone={state.ok ? "success" : "error"} className="mt-4">{state.message}</StatusAlert>}
             <footer className="mt-5 flex justify-end gap-3 border-t border-line pt-4">
               <button type="button" disabled={pending} onClick={() => setOpen(false)} className="ui-btn-secondary min-h-10 min-w-24 disabled:opacity-50">Close</button>
               <button type="submit" disabled={pending || projects.length === 0 || testers.length === 0} className="ui-btn min-h-10 min-w-36 disabled:cursor-wait disabled:opacity-60">{pending ? <><Clock3 className="h-4 w-4 animate-spin" aria-hidden="true" /> Assigning…</> : <>Create assignment <ArrowRight className="h-4 w-4" aria-hidden="true" /></>}</button>

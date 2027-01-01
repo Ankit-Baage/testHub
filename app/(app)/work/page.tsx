@@ -98,7 +98,7 @@ async function TeamWorkContent() {
               reportUrl: item.latestReportUrl,
             }))}
             columns={[
-              { key: "module", header: "Module / project", kind: "link", href: "/projects/{projectId}", subKey: "project" },
+              { key: "module", header: "Module / project", kind: "link", href: "/projects/{projectId}/modules/{moduleId}", subKey: "project" },
               { key: "due", header: "Due", kind: "muted" },
               { key: "assignee", header: tester ? "Assigned by" : "Assignee", subKey: "assignmentBy" },
               { key: "status", header: "Assignment", kind: "status" },
@@ -109,7 +109,7 @@ async function TeamWorkContent() {
             ]}
           />
           <div className="grid gap-3 p-3 md:hidden">{items.map((item) => <article key={item.id} className="rounded-2xl border border-line bg-surface p-4">
-            <div className="flex items-start justify-between gap-3"><div className="min-w-0"><Link href={`/projects/${item.projectId}`} className="block truncate text-sm font-semibold text-ink no-underline hover:text-brand">{item.moduleName} <span className="font-mono text-xs text-muted">({item.moduleCode})</span></Link><p className="mt-1 truncate text-xs text-muted">{item.projectName}</p></div><StatusBadge value={item.status} /></div>
+            <div className="flex items-start justify-between gap-3"><div className="min-w-0"><Link href={`/projects/${item.projectId}/modules/${item.moduleId}`} className="block truncate text-sm font-semibold text-ink no-underline hover:text-brand">{item.moduleName} <span className="font-mono text-xs text-muted">({item.moduleCode})</span></Link><p className="mt-1 truncate text-xs text-muted">{item.projectName}</p></div><StatusBadge value={item.status} /></div>
             <dl className="mt-3 grid grid-cols-2 gap-3 text-xs"><div><dt className="font-semibold uppercase tracking-wide text-muted">{tester ? "Assigned by" : "Assignee"}</dt><dd className="mt-1 text-sm text-ink">{tester ? item.assignedByName : item.assigneeName}</dd></div><div><dt className="font-semibold uppercase tracking-wide text-muted">Due</dt><dd className="mt-1 text-sm text-ink">{item.dueDate ?? "—"}</dd></div></dl>
             <div className="mt-3 border-t border-line pt-3 text-xs">{item.latestRunId ? <Link href={`/runs/${item.latestRunId}`} className="ui-link">Run #{item.latestRunId} · {item.latestRunStatus ?? "Unknown"}</Link> : <span className="text-muted">No linked run yet</span>}{item.latestReportUrl && <a className="ui-link ml-3" href={item.latestReportUrl} target="_blank" rel="noreferrer">CI report ↗</a>}</div>
           </article>)}</div>

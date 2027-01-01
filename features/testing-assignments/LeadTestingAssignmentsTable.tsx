@@ -8,6 +8,7 @@ import { SelectField } from "../../components/ui/SelectField";
 import { StatusBadge } from "../../components/ui/StatusBadge";
 import { formatStatus } from "../../lib/data/types";
 import type { TestingAssignmentRow } from "../../lib/data/testing-assignments";
+import { DevqShareCommandButton } from "../devq/DevqShareCommandButton";
 
 const column = createUiColumnHelper<TestingAssignmentRow>();
 
@@ -50,9 +51,9 @@ const columns: UiColumnDef<TestingAssignmentRow>[] = [
   column.display({
     id: "actions",
     header: "Actions",
-    cell: ({ row }) => <Link href={`/testing-assignments/${row.original.id}`} className="ui-link inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap text-xs font-semibold no-underline">
+    cell: ({ row }) => <div className="flex flex-wrap items-center gap-2">{!row.original.githubCiConfigured && <DevqShareCommandButton projectCode={row.original.projectCode} moduleCode={row.original.scope === "MODULE" ? row.original.moduleCode : null} compact />}<Link href={`/testing-assignments/${row.original.id}`} className="ui-link inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap text-xs font-semibold no-underline">
       View assignment <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-    </Link>,
+    </Link></div>,
   }),
 ];
 

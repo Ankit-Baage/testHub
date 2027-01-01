@@ -5,15 +5,14 @@ import {
   Briefcase,
   CalendarDays,
   Camera,
-  CheckCircle2,
   Clock,
   Save,
   Trash2,
   Upload,
   User,
-  XCircle,
 } from "lucide-react";
 import { Avatar } from "../../components/ui/Avatar";
+import { ActionStateToast } from "../../components/ui/ToastProvider";
 import { idleActionState } from "../../lib/action-state";
 import { updateProfileAction } from "./actions";
 
@@ -115,6 +114,7 @@ export function ProfileForm({
 
   return (
     <form action={formAction} className="ui-card overflow-hidden">
+      <ActionStateToast state={state} />
       <div className="border-b border-line bg-gradient-to-r from-soft/80 via-surface to-surface px-6 py-5">
         <h2 className="text-base font-semibold tracking-tight text-ink">Profile details</h2>
         <p className="mt-0.5 text-sm text-muted">
@@ -289,24 +289,6 @@ export function ProfileForm({
           </div>
         </div>
         </fieldset>
-
-        {state.message && (
-          <div
-            role="status"
-            className={
-              state.ok
-                ? "flex items-center gap-2.5 rounded-xl border border-emerald-200 bg-success-soft px-4 py-3 text-sm font-medium text-success"
-                : "flex items-center gap-2.5 rounded-xl border border-rose-200 bg-danger-soft px-4 py-3 text-sm font-medium text-danger"
-            }
-          >
-            {state.ok ? (
-              <CheckCircle2 className="h-4 w-4 shrink-0" aria-hidden="true" />
-            ) : (
-              <XCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
-            )}
-            <span>{state.message}</span>
-          </div>
-        )}
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-line pt-5">
           <p className="text-xs text-muted">Changes appear immediately across dashboards and team views.</p>

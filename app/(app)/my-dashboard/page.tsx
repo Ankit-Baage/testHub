@@ -139,7 +139,7 @@ async function MyDashboardContent() {
                   <Link href={`/projects/${project.id}`} className="ui-btn-secondary min-h-9 px-3 text-xs no-underline">Open project <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" /></Link>
                 </div>
                 {modulesById.size > 0 && <div className="mt-3 grid gap-2 sm:grid-cols-2">
-                  {[...modulesById.values()].map((assignment) => <Link key={assignment.moduleId} href={`/projects/${project.id}`} className="group flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-2/60 px-3 py-2.5 no-underline transition hover:border-brand/30 hover:bg-brand-soft/20">
+                  {[...modulesById.values()].map((assignment) => <Link key={assignment.moduleId} href={`/projects/${project.id}/modules/${assignment.moduleId}`} className="group flex items-center justify-between gap-3 rounded-xl border border-line bg-surface-2/60 px-3 py-2.5 no-underline transition hover:border-brand/30 hover:bg-brand-soft/20">
                     <span className="min-w-0"><span className="block truncate text-xs font-semibold text-ink group-hover:text-brand">{assignment.moduleName}</span><span className="mt-0.5 block font-mono text-[10px] text-muted">{assignment.moduleCode} · {assignment.phase.replaceAll("_", " ")}</span></span>
                     <span className="flex shrink-0 items-center gap-2"><StatusBadge value={assignment.status} label={formatStatus(assignment.status)} />{assignment.dueDate && <span className="hidden text-[10px] text-muted sm:inline">{assignment.dueDate}</span>}</span>
                   </Link>)}
