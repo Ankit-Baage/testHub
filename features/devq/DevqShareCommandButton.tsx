@@ -3,9 +3,9 @@
 import { useState } from "react";
 import { Check, Clipboard } from "lucide-react";
 
-export function DevqShareCommandButton({ projectCode, moduleCode, assignmentId, assignmentKind, compact = false }: { projectCode: string; moduleCode?: string | null; assignmentId?: number; assignmentKind?: "PROJECT" | "MODULE"; compact?: boolean }) {
+export function DevqShareCommandButton({ projectCode, moduleCode, assignmentId, compact = false }: { projectCode: string; moduleCode?: string | null; assignmentId?: number; compact?: boolean }) {
   const [copied, setCopied] = useState(false);
-  const command = `npx devq share --project ${projectCode}${moduleCode ? ` --module ${moduleCode}` : ""}${assignmentId ? ` --assignment ${assignmentId} --assignment-kind ${assignmentKind ?? (moduleCode ? "MODULE" : "PROJECT")}` : ""}`;
+  const command = `npm run devq:share -- --url ${typeof window === "undefined" ? "<TESTHUB_URL>" : window.location.origin} --project ${projectCode}${moduleCode ? ` --module ${moduleCode}` : ""}${assignmentId ? ` --assignment ${assignmentId}` : ""}`;
 
   async function copy() {
     try {

@@ -130,10 +130,12 @@ async function share(options) {
   const moduleCode = String(options.module ?? options["module-code"] ?? "").trim();
   const assignmentRaw = String(options.assignment ?? "").trim();
   const assignmentId = assignmentRaw ? Number(assignmentRaw) : null;
-  const assignmentKind = String(options["assignment-kind"] ?? "").trim().toUpperCase();
-  if (!/^[A-Za-z0-9_-]{1,64}$/.test(projectCode)) throw new Error("Usage: devq share --project PROJECT_CODE [--module MODULE_CODE] [--assignment ID --assignment-kind PROJECT|MODULE]");
+  const suppliedAssignmentKind = String(options["assignment-kind"] ?? "").trim().toUpperCase();
+  const assignmentKind = suppliedAssignmentKind || (assignmentRaw ? (moduleCode ? "MODULE" : "PROJECT") : "");
+  if (!/^[A-Za-z0-9_-]{1,64}$/.test(projectCode)) throw new Error("Usage: devq share --project PROJECT_CODE [--module MODULE_CODE] [--assignment ID]");
   if (moduleCode && !/^[A-Za-z0-9_-]{1,64}$/.test(moduleCode)) throw new Error("Module code may contain letters, numbers, hyphens, and underscores.");
-  if (assignmentRaw && (!/^\d+$/.test(assignmentRaw) || !Number.isSafeInteger(assignmentId) || assignmentId <= 0 || !["PROJECT", "MODULE"].includes(assignmentKind))) throw new Error("Use --assignment ID with --assignment-kind PROJECT or MODULE.");
+  if (assignmentRaw && (!/^\d+$/.test(assignmentRaw) || !Number.isSafeInteger(assignmentId) || assignmentId <= 0 || !["PROJECT", "MODULE"].includes(assignmentKind))) throw new Error("Use a numeric --assignment ID; when --module is supplied DevQ treats it as a module assignment.");
+  if (assignmentRaw && assignmentKind === "MODULE" && !moduleCode) throw new Error("A module assignment requires --module MODULE_CODE.");
   if (!assignmentRaw && assignmentKind) throw new Error("--assignment-kind requires --assignment ID.");
   const config = loadConfig();
   const baseUrl = await getBaseUrl(options, config);
@@ -177,7 +179,7 @@ async function main() {
   const options = argsOf(process.argv.slice(2));
   const command = options.positional[0];
   if (command === "share") return share(options);
-  console.log("DevQ local test sharing\n\n  npx devq share --project PROJECT_CODE [--module MODULE_CODE] [--assignment ID --assignment-kind PROJECT|MODULE]\n\nDevQ runs npm test, records every share, and can attach a result to a specific assignment.");
+  console.log("DevQ local test sharing\n\n  npx devq share --project PROJECT_CODE [--module MODULE_CODE] [--assignment ID]\n\nDevQ runs npm test, records every share, and infers module scope from --module.");
 }
 
 main().catch((error) => {

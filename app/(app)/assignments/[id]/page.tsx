@@ -129,7 +129,7 @@ async function AssignmentDetails({ params, searchParams }: { params: Promise<{ i
           {assignment.projectSourceType === "GIT" && assignment.projectSourceLocation
             ? <CloneTestingRepositoryButton repoUrl={assignment.projectSourceLocation} branchName={assignment.branchName} githubCiConfigured={assignment.executionMode === "CI"} />
             : <span className="rounded-xl border border-line bg-surface-2 px-3 py-2 text-xs text-muted">No Git repository is configured for this project.</span>}
-          {assignment.executionMode === "LOCAL" && <DevqShareCommandButton projectCode={assignment.projectCode} moduleCode={moduleAssignment?.moduleCode} assignmentId={assignment.id} assignmentKind={moduleAssignment ? "MODULE" : "PROJECT"} />}
+          {assignment.executionMode === "LOCAL" && <DevqShareCommandButton projectCode={assignment.projectCode} moduleCode={moduleAssignment?.moduleCode} assignmentId={assignment.id} />}
         </div>
       </div>
       <div className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
@@ -174,7 +174,7 @@ async function AssignmentDetails({ params, searchParams }: { params: Promise<{ i
           {assignment.projectSourceType === "GIT" && assignment.projectSourceLocation
             ? <CloneTestingRepositoryButton repoUrl={assignment.projectSourceLocation} branchName={assignment.branchName} githubCiConfigured={assignment.executionMode === "CI"} />
             : <span className="rounded-xl border border-line bg-surface-2 px-3 py-2 text-xs text-muted">No Git repository is configured for this project.</span>}
-          {assignment.executionMode === "LOCAL" && <DevqShareCommandButton projectCode={assignment.projectCode} moduleCode={moduleAssignment?.moduleCode} assignmentId={assignment.id} assignmentKind={moduleAssignment ? "MODULE" : "PROJECT"} />}
+          {assignment.executionMode === "LOCAL" && <DevqShareCommandButton projectCode={assignment.projectCode} moduleCode={moduleAssignment?.moduleCode} assignmentId={assignment.id} />}
         </div>
       </div>
       <div className="mt-4 grid gap-3 border-t border-line pt-4 sm:grid-cols-2">
