@@ -23,6 +23,8 @@ function readDatabaseUrl() {
 }
 
 const workTables = [
+  "devq_cli_tokens",
+  "devq_device_authorizations",
   "local_runner_tokens",
   "testing_assignment_submissions",
   "testing_assignment_reviews",
@@ -53,8 +55,10 @@ const workTables = [
   "artifacts",
   "quality_gate_policies",
   "project_assignments",
+  "assignment_registry",
   "test_assignments",
   "testing_assignments",
+  "module_department_assignments",
   "activity_log",
   "environments",
   "modules",

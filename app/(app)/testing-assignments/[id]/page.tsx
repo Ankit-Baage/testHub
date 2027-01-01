@@ -5,7 +5,7 @@ import { ArrowLeft, ClipboardCheck } from "lucide-react";
 import { ConnectivityFallback } from "../../../../components/ui/ConnectivityFallback";
 import { PageHeader } from "../../../../components/ui/PageHeader";
 import { LeadAssignmentCard } from "../../../../features/testing-assignments/TestingAssignmentsPanel";
-import { isTechLead } from "../../../../config/auth";
+import { isAdmin, isTechLead } from "../../../../config/auth";
 import { requireUser } from "../../../../lib/auth/session";
 import { listTestingAssignmentsForUser } from "../../../../lib/data/testing-assignments";
 
@@ -13,8 +13,6 @@ export const metadata = { title: "Testing Assignment Details — DevCrew" };
 
 async function TestingAssignmentDetailContent({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
-  if (!isTechLead(user.role)) notFound();
-
   const { id: rawId } = await params;
   const assignmentId = Number(rawId);
   if (!Number.isSafeInteger(assignmentId) || assignmentId < 1) notFound();
@@ -25,12 +23,12 @@ async function TestingAssignmentDetailContent({ params }: { params: Promise<{ id
 
   return <main className="space-y-5">
     <PageHeader
-      title={`Testing assignment #${assignment.id}`}
+      title={`${isTechLead(user.role) || isAdmin(user.role) ? "Testing assignment" : "Assignment"} #${assignment.id}`}
       description={`${assignment.projectName} (${assignment.projectCode})`}
       icon={ClipboardCheck}
       actions={<Link href="/testing-assignments" className="ui-btn-secondary min-h-10 px-4 text-sm no-underline"><ArrowLeft className="h-4 w-4" aria-hidden="true" /> Back to assignments</Link>}
     />
-    <LeadAssignmentCard assignment={assignment} currentUserId={user.id} />
+    <LeadAssignmentCard assignment={assignment} currentUserId={user.id} genericHeading={!isTechLead(user.role) && !isAdmin(user.role)} />
   </main>;
 }
 

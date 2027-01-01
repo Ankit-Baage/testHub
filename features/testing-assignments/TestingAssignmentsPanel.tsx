@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowUpRight, CalendarDays, CheckCircle2, ClipboardCheck, FileText, GitBranch, RadioTower, UserRound } from "lucide-react";
 import { StatusBadge } from "../../components/ui/StatusBadge";
-import { formatStatus, testingTypeLabels } from "../../lib/data/types";
+import { assignmentExecutionModeLabels, formatStatus, testingTypeLabels } from "../../lib/data/types";
 import type { TestingAssignmentRow } from "../../lib/data/testing-assignments";
 import { CloneTestingRepositoryButton } from "./CloneTestingRepositoryButton";
 import { LeadTestingAssignmentsTable } from "./LeadTestingAssignmentsTable";
@@ -11,7 +11,7 @@ import { DevqShareCommandButton } from "../devq/DevqShareCommandButton";
 
 function AssignmentDetails({ assignment }: { assignment: TestingAssignmentRow }) {
   return <>
-    <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Testing assignment #{assignment.id}</p>
+    <p className="mb-2 text-[11px] font-semibold uppercase tracking-wide text-muted">Assignment #{assignment.publicId}</p>
     <div className="flex flex-wrap gap-1.5">{assignment.testTypes.map((type) => <span key={type} className="rounded-full border border-brand/15 bg-brand-soft px-2 py-1 text-[11px] font-semibold text-brand">{testingTypeLabels[type]}</span>)}</div>
     <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed text-muted">{assignment.instructions}</p>
     <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted">
@@ -38,14 +38,14 @@ function AssignmentDetails({ assignment }: { assignment: TestingAssignmentRow })
   </>;
 }
 
-export function LeadAssignmentCard({ assignment, currentUserId }: { assignment: TestingAssignmentRow; currentUserId: string }) {
+export function LeadAssignmentCard({ assignment, currentUserId, genericHeading = false, showHero = true, showAssignmentId = true }: { assignment: TestingAssignmentRow; currentUserId: string; genericHeading?: boolean; showHero?: boolean; showAssignmentId?: boolean }) {
   const isModule = assignment.scope === "MODULE";
   const run = assignment.latestRun;
   const submission = assignment.latestSubmission;
   const isWorker = assignment.testerId === currentUserId;
 
   return <article className="space-y-5">
-    <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-brand-navy-deep via-brand-navy to-brand-night p-5 text-white shadow-xl shadow-brand-navy-deep/10 sm:p-7">
+    {showHero && <section className="relative overflow-hidden rounded-3xl border border-white/10 bg-gradient-to-br from-brand-navy-deep via-brand-navy to-brand-night p-5 text-white shadow-xl shadow-brand-navy-deep/10 sm:p-7">
       <div aria-hidden="true" className="pointer-events-none absolute -right-16 -top-20 h-56 w-56 rounded-full bg-brand/25 blur-3xl" />
       <div className="relative flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
         <div className="min-w-0 flex-1 py-1">
@@ -61,7 +61,7 @@ export function LeadAssignmentCard({ assignment, currentUserId }: { assignment: 
             </div>
           </div>
         </div>
-        <div className="grid shrink-0 gap-3 sm:grid-cols-2 xl:min-w-[390px]">
+        <div className="grid shrink-0 gap-3 sm:grid-cols-3 xl:min-w-[540px]">
           <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-4">
             <div className="flex items-center gap-2 text-white/60"><UserRound className="h-4 w-4" aria-hidden="true" /><p className="text-[11px] font-semibold uppercase tracking-wide">Assigned tester</p></div>
             <p className="mt-2 truncate text-sm font-semibold text-white">{assignment.testerName}</p>
@@ -71,6 +71,10 @@ export function LeadAssignmentCard({ assignment, currentUserId }: { assignment: 
             <div className="flex items-center gap-2 text-white/60"><CalendarDays className="h-4 w-4" aria-hidden="true" /><p className="text-[11px] font-semibold uppercase tracking-wide">Due date</p></div>
             <p className="mt-2 text-sm font-semibold text-white">{assignment.dueDate ?? "Not set"}</p>
             <p className="mt-0.5 text-xs text-white/65">Assigned by {assignment.assignedByName}</p>
+          </div>
+          <div className="rounded-2xl border border-white/10 bg-white/[0.07] p-4">
+            <div className="flex items-center gap-2 text-white/60"><GitBranch className="h-4 w-4" aria-hidden="true" /><p className="text-[11px] font-semibold uppercase tracking-wide">Run method</p></div>
+            <p className="mt-2 text-sm font-semibold text-white">{assignmentExecutionModeLabels[assignment.executionMode]}</p>
           </div>
         </div>
       </div>
@@ -90,12 +94,12 @@ export function LeadAssignmentCard({ assignment, currentUserId }: { assignment: 
           <CloneTestingRepositoryButton repoUrl={assignment.sourceLocation} branchName={assignment.branchName} />
         </div>}
       </div>
-    </section>
+    </section>}
 
     <section className="ui-card p-5 sm:p-6">
       <div className="flex items-start gap-3">
         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-brand-soft text-brand"><ClipboardCheck className="h-5 w-5" aria-hidden="true" /></span>
-        <div className="min-w-0"><h3 className="text-base font-bold text-ink">Testing plan</h3><p className="mt-1 text-sm text-muted">Requested checks and instructions for this assignment.</p></div>
+        <div className="min-w-0"><h3 className="text-base font-bold text-ink">{genericHeading ? "Assignment plan" : "Testing plan"}</h3><p className="mt-1 text-sm text-muted">Requested checks and instructions for this assignment.</p></div>
       </div>
       <div className="mt-5 border-t border-line pt-5">
         <p className="text-xs font-semibold uppercase tracking-wide text-muted">Test types</p>
@@ -104,11 +108,11 @@ export function LeadAssignmentCard({ assignment, currentUserId }: { assignment: 
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Lead instructions</p>
           <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-ink">{assignment.instructions || "No additional instructions were provided."}</p>
         </div>
-        <div className="mt-5 grid gap-3 border-t border-line pt-5 sm:grid-cols-3">
-          <div className="rounded-2xl border border-line bg-surface-2/50 px-4 py-3.5">
+        <div className={`mt-5 grid gap-3 border-t border-line pt-5 ${showAssignmentId ? "sm:grid-cols-3" : "sm:grid-cols-2"}`}>
+          {showAssignmentId && <div className="rounded-2xl border border-line bg-surface-2/50 px-4 py-3.5">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Assignment ID</p>
-            <p className="mt-1.5 font-mono text-base font-bold text-ink">#{assignment.id}</p>
-          </div>
+            <p className="mt-1.5 font-mono text-base font-bold text-ink">#{assignment.publicId}</p>
+          </div>}
           <div className="rounded-2xl border border-line bg-surface-2/50 px-4 py-3.5">
             <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">Created</p>
             <p className="mt-1.5 text-base font-semibold text-ink">{assignment.createdAt.toISOString().slice(0, 10)}</p>

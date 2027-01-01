@@ -124,6 +124,8 @@ function normalizedRepository(value: string): string {
 export type DevqShareInput = {
   projectCode: string;
   moduleCode: string | null;
+  assignmentId: number | null;
+  assignmentKind: "PROJECT" | "MODULE" | null;
   status: "PASSED" | "FAILED";
   commandLabel: string;
   durationMs: number;
@@ -167,24 +169,52 @@ export async function recordDevqShare(user: { id: string; role: string; name: st
       if (!moduleResult.rows[0]) throw new DevqError("That module code was not found under this project. Check both codes and try again.", 404);
       moduleId = Number(moduleResult.rows[0].id);
     }
-    const scope = moduleId === null ? "PROJECT" : "MODULE";
+    let scope: "PROJECT" | "MODULE" = moduleId === null ? "PROJECT" : "MODULE";
 
     const isLead = isTechLead(user.role) && String(project.tech_lead_id) === user.id;
     const isAdminUser = isAdmin(user.role);
-    const accessAssignments = await client.query(
+    let workAssignmentId: number | null = null;
+    let assignmentAssigneeId: string | null = null;
+    if (input.assignmentId !== null) {
+      if (!input.assignmentKind) throw new DevqError("Specify whether this is a project or module assignment.", 400);
+      const workAssignment = input.assignmentKind === "PROJECT"
+        ? await client.query(
+            `SELECT id, NULL::bigint AS module_id, assignee_id, execution_mode, status
+               FROM project_assignments WHERE id=$1 AND project_id=$2 AND is_active=TRUE FOR UPDATE`,
+            [input.assignmentId, projectId],
+          )
+        : await client.query(
+            `SELECT id, module_id, assignee_id, execution_mode, status
+               FROM test_assignments WHERE id=$1 AND project_id=$2 AND is_active=TRUE FOR UPDATE`,
+            [input.assignmentId, projectId],
+          );
+      const assignment = workAssignment.rows[0];
+      if (!assignment) throw new DevqError("That active assignment was not found in this project.", 404);
+      if (String(assignment.execution_mode) === "CI") throw new DevqError("This assignment is configured for GitHub Actions. Local DevQ sharing is disabled for it.", 409);
+      assignmentAssigneeId = String(assignment.assignee_id);
+      if (assignmentAssigneeId !== user.id && !isLead && !isAdminUser) throw new DevqError("You are not assigned to this work.", 403);
+      const assignmentModuleId = assignment.module_id === null ? null : Number(assignment.module_id);
+      if (input.assignmentKind === "PROJECT" && moduleId !== null) throw new DevqError("A project assignment must be shared at project level.", 409);
+      if (input.assignmentKind === "MODULE" && (assignmentModuleId === null || assignmentModuleId !== moduleId)) {
+        throw new DevqError("The module code does not match this assignment.", 409);
+      }
+      if (input.assignmentKind === "PROJECT") scope = "PROJECT";
+      workAssignmentId = Number(assignment.id);
+    }
+    const accessAssignments = input.assignmentId === null ? await client.query(
       `SELECT id, scope, module_id, status FROM testing_assignments
         WHERE project_id = $1 AND tester_id = $2 AND is_active = TRUE
         ORDER BY updated_at DESC, id DESC`,
       [projectId, user.id],
-    );
-    if (!isLead && !isAdminUser && accessAssignments.rows.length === 0) {
+    ) : { rows: [] as Record<string, unknown>[] };
+    if (input.assignmentId === null && !isLead && !isAdminUser && accessAssignments.rows.length === 0) {
       throw new DevqError("You do not have an active testing assignment for this project.", 403);
     }
 
     const matchingAssignment = accessAssignments.rows.find((row) =>
       String(row.scope) === scope && (row.module_id === null ? moduleId === null : Number(row.module_id) === moduleId),
     );
-    const assignmentId = matchingAssignment ? Number(matchingAssignment.id) : null;
+    const testingAssignmentId = matchingAssignment ? Number(matchingAssignment.id) : null;
     const totals = input.testsTotal === null
       ? "Test counts were not available."
       : `${input.testsPassed} passed, ${input.testsFailed} failed, ${input.testsSkipped} skipped / ${input.testsTotal} total.`;
@@ -192,44 +222,56 @@ export async function recordDevqShare(user: { id: string; role: string; name: st
     const startedAt = new Date(Date.now() - input.durationMs);
     const inserted = await client.query(
       `INSERT INTO test_runs
-        (project_id, module_id, testing_assignment_id, source, status, trigger, triggered_by,
+        (project_id, module_id, assignment_id, project_assignment_id, testing_assignment_id, source, status, trigger, triggered_by,
          started_at, finished_at, name, command_label, summary, external_source, external_run_id,
          external_actor, branch, commit_sha, minimum_gate_status, test_suite_status,
          tests_total, tests_passed, tests_failed, tests_skipped)
-       VALUES ($1, $2, $3, 'AUTOMATED', $4, 'LOCAL', $5, $6, now(), $7, $8, $9,
-         'testhub-local', $10, $11, $12, $13, 'SKIPPED', $14, $15, $16, $17, $18)
+       VALUES ($1, $2, $3, $4, $5, 'AUTOMATED', $6, 'LOCAL', $7, $8, now(), $9, $10, $11,
+         'testhub-local', $12, $13, $14, $15, 'SKIPPED', $16, $17, $18, $19, $20)
        RETURNING id`,
       [
-        projectId, moduleId, assignmentId, input.status === "PASSED" ? "COMPLETED" : "FAILED", user.id,
+        projectId, moduleId, input.assignmentKind === "MODULE" ? workAssignmentId : null,
+        input.assignmentKind === "PROJECT" ? workAssignmentId : null, testingAssignmentId,
+        input.status === "PASSED" ? "COMPLETED" : "FAILED", user.id,
         startedAt, `${scope === "MODULE" ? input.moduleCode : input.projectCode} DevQ local run`, input.commandLabel,
         summary, randomUUID(), user.name, input.branch, input.commitSha, input.status,
         input.testsTotal, input.testsPassed, input.testsFailed, input.testsSkipped,
       ],
     );
     const runId = Number(inserted.rows[0].id);
-    const submittedForReview = assignmentId !== null && user.role === roles.tester;
-    if (submittedForReview) {
+    const submittedForReview = workAssignmentId !== null || (testingAssignmentId !== null && user.role === roles.tester);
+    if (workAssignmentId !== null) {
+      const table = input.assignmentKind === "PROJECT" ? "project_assignments" : "test_assignments";
+      await client.query(`UPDATE ${table} SET status='UNDER_REVIEW', updated_at=now() WHERE id=$1 AND is_active=TRUE`, [workAssignmentId]);
+      await client.query(
+        `INSERT INTO activity_log (actor_id, entity_type, entity_id, action, details)
+         VALUES ($1, $2, $3, 'assignment.local_result_received', $4::jsonb)`,
+        [user.id, input.assignmentKind === "PROJECT" ? "project_assignment" : "test_assignment", workAssignmentId,
+          JSON.stringify({ runId, scope, moduleId, source: "DEVQ_LOCAL", status: input.status })],
+      );
+    }
+    if (testingAssignmentId !== null && user.role === roles.tester) {
       const reportSummary = `DevQ local test result: ${input.status}. ${totals} Recorded as run #${runId}.`;
       await client.query(
         `INSERT INTO testing_assignment_submissions
           (assignment_id, submitted_by, summary, findings, report_url, branch, commit_sha)
          VALUES ($1, $2, $3, '', '', $4, $5)`,
-        [assignmentId, user.id, reportSummary, input.branch, input.commitSha],
+        [testingAssignmentId, user.id, reportSummary, input.branch, input.commitSha],
       );
       await client.query(
         `UPDATE testing_assignments SET status = 'UNDER_REVIEW', updated_at = now() WHERE id = $1 AND is_active = TRUE`,
-        [assignmentId],
+        [testingAssignmentId],
       );
       await client.query(
         `INSERT INTO activity_log (actor_id, entity_type, entity_id, action, details)
          VALUES ($1, 'testing_assignment', $2, 'testing_assignment.submitted', $3::jsonb)`,
-        [user.id, assignmentId, JSON.stringify({ runId, scope, moduleId, source: "DEVQ_LOCAL", status: input.status })],
+        [user.id, testingAssignmentId, JSON.stringify({ runId, scope, moduleId, source: "DEVQ_LOCAL", status: input.status })],
       );
     }
     await client.query(
       `INSERT INTO activity_log (actor_id, entity_type, entity_id, action, details)
        VALUES ($1, 'project', $2, 'project.devq_result_shared', $3::jsonb)`,
-      [user.id, projectId, JSON.stringify({ runId, scope, moduleId, status: input.status, assignmentId })],
+      [user.id, projectId, JSON.stringify({ runId, scope, moduleId, status: input.status, assignmentId: workAssignmentId ?? testingAssignmentId })],
     );
     await client.query("COMMIT");
     return { runId, scope, submittedForReview };
@@ -242,5 +284,5 @@ export async function recordDevqShare(user: { id: string; role: string; name: st
 }
 
 export function isDevqShareAllowed(role: string): boolean {
-  return role === roles.tester || isTechLead(role) || isAdmin(role);
+  return role === roles.tester || role === roles.frontendEngineer || role === roles.backendEngineer || role === roles.designer || isTechLead(role) || isAdmin(role);
 }

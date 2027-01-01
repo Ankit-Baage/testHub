@@ -5,9 +5,9 @@ import { ConnectivityFallback } from "../../../components/ui/ConnectivityFallbac
 import { requireUser } from "../../../lib/auth/session";
 import { isAdmin, isTechLead } from "../../../config/auth";
 import { listProjectOverviewsForUser } from "../../../lib/data/projects";
-import { ProjectsOverviewTable } from "../../../features/projects/ProjectsOverviewTable";
-import { ProjectCreateModal } from "../../../modules/lead/projects/ProjectCreateModal";
-import { listAssignableTeamMembers } from "../../../lib/data/team";
+import { ProjectsOverviewTable } from "../../../modules/shared/projects/ProjectsOverviewTable";
+import { ProjectCreateModal } from "../../../modules/tech-lead/projects/ProjectCreateModal";
+import { TechLeadProjectsOverviewTable } from "../../../modules/tech-lead/projects/TechLeadProjectsOverviewTable";
 
 export const metadata = { title: "Projects — DevCrew" };
 
@@ -20,14 +20,20 @@ async function ProjectsContent() {
   const user = await requireUser();
   const admin = isAdmin(user.role);
   const techLead = isTechLead(user.role);
-  const [projects, assignableMembers] = await Promise.all([
-    listProjectOverviewsForUser(user),
-    techLead ? listAssignableTeamMembers(user) : Promise.resolve([]),
-  ]);
-  const members = [
-    ...assignableMembers.map((member) => ({ id: member.id, name: member.name, designation: member.designation, role: member.role })),
-    ...(techLead ? [{ id: user.id, name: user.name ?? "Tech Lead", designation: "Tech Lead", role: "tech_lead" }] : []),
-  ];
+  const projects = await listProjectOverviewsForUser(user);
+  const rows = projects.map((project) => ({
+    id: project.id,
+    name: project.name,
+    code: project.code,
+    status: project.status,
+    assignedAt: fmtDate(project.assignedAt ?? project.createdAt),
+    techLeadNames: project.techLeadNames,
+    startedAssignments: project.startedAssignments,
+    completionPercent: project.completionPercent,
+    description: project.description,
+    sourceType: project.sourceType,
+    sourceLocation: project.sourceLocation,
+  }));
 
   return (
     <>
@@ -39,7 +45,7 @@ async function ProjectsContent() {
             : "Your projects, module planning, and delivery progress."
         }
         icon={FolderKanban}
-        actions={techLead ? <ProjectCreateModal members={members} /> : undefined}
+        actions={techLead ? <ProjectCreateModal /> : undefined}
       />
 
       <section className="animate-enter space-y-3">
@@ -47,26 +53,7 @@ async function ProjectsContent() {
           <h2 className="text-base font-bold text-ink">{admin ? "All projects" : "Assigned projects"}</h2>
           <p className="mt-0.5 text-sm text-muted">{techLead ? "Review project progress, edit details, add modules, or manage assignments." : "ID, team lead, completion, and assignment date. Open a project for modules, runs, and reports."}</p>
         </div>
-        <ProjectsOverviewTable
-          projects={projects.map((project) => ({
-            id: project.id,
-            name: project.name,
-            code: project.code,
-            status: project.status,
-            phase: project.phase,
-            assignedMemberIds: project.assignedMemberIds,
-            assignedMemberNames: project.assignedMemberNames,
-            assignedAt: fmtDate(project.assignedAt ?? project.createdAt),
-            techLeadNames: project.techLeadNames,
-            startedAssignments: project.startedAssignments,
-            completionPercent: project.completionPercent,
-            description: project.description,
-            sourceType: project.sourceType,
-            sourceLocation: project.sourceLocation,
-          }))}
-          isTechLead={techLead}
-          members={members}
-        />
+        {techLead ? <TechLeadProjectsOverviewTable projects={rows} /> : <ProjectsOverviewTable projects={rows} />}
       </section>
     </>
   );

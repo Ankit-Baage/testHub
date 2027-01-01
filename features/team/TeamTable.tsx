@@ -109,7 +109,6 @@ export function TeamTable({ rows }: { rows: TeamRow[] }) {
       emptyDescription="Create a Tech Lead first, then add the members assigned to that team."
       caption="Team members"
       enableSearch={rows.length > 0}
-      className="[&_th:first-child]:!text-left [&_td:first-child]:!text-left"
     />
   );
 }

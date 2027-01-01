@@ -32,6 +32,8 @@ type Props = {
   id?: string;
   hideLabel?: boolean;
   portalMenu?: boolean;
+  portalMenuWidth?: number;
+  wrapOptionLabels?: boolean;
 };
 
 const triggerClasses: Record<FieldState, string> = {
@@ -62,6 +64,8 @@ export function SelectField({
   id,
   hideLabel = false,
   portalMenu = false,
+  portalMenuWidth,
+  wrapOptionLabels = false,
 }: Props) {
   const generatedId = useId();
   const controlId = id ?? `select-${generatedId}`;
@@ -111,7 +115,7 @@ export function SelectField({
         const roomBelow = Math.max(0, window.innerHeight - rect.bottom - gap * 2);
         const opensAbove = roomBelow < 256 && roomAbove > roomBelow;
         const maxHeight = Math.max(48, Math.min(240, opensAbove ? roomAbove : roomBelow));
-        const width = Math.min(rect.width, window.innerWidth - gap * 2);
+        const width = Math.min(Math.max(rect.width, portalMenuWidth ?? rect.width), window.innerWidth - gap * 2);
         setOpenAbove(opensAbove);
         setPortalPosition({
           left: Math.max(gap, Math.min(rect.left, window.innerWidth - width - gap)),
@@ -173,7 +177,7 @@ export function SelectField({
               } disabled:cursor-not-allowed disabled:opacity-50`}
             >
               <span className="min-w-0">
-                <span className="block truncate text-sm font-medium">{option.label}</span>
+                <span className={`block text-sm font-medium ${wrapOptionLabels ? "whitespace-normal break-words" : "truncate"}`}>{option.label}</span>
                 {option.description && <span className="mt-0.5 block text-xs text-muted">{option.description}</span>}
               </span>
               {isSelected && <Check className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />}

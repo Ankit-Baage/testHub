@@ -184,22 +184,37 @@ export async function recordCiWebhookEvent(
     }
 
     let moduleId = payload.moduleId;
+    let workAssignment: { id: number; kind: "PROJECT" | "MODULE"; assigneeId: number; branchName: string } | null = null;
     let testingAssignmentId: number | null = payload.testingAssignmentId ?? null;
     if (payload.assignmentId !== null && testingAssignmentId !== null) {
       throw new Error("Only one assignment identifier may be provided.");
     }
     if (payload.assignmentId !== null) {
-      const assignment = await client.query(
-        `SELECT module_id FROM test_assignments
-          WHERE id=$1 AND project_id=$2 AND is_active=TRUE`,
-        [payload.assignmentId, payload.projectId],
-      );
+      const assignment = payload.assignmentKind === "PROJECT"
+        ? await client.query(
+            `SELECT id, NULL::bigint AS module_id, assignee_id, branch_name, execution_mode
+               FROM project_assignments WHERE id=$1 AND project_id=$2 AND is_active=TRUE FOR UPDATE`,
+            [payload.assignmentId, payload.projectId],
+          )
+        : await client.query(
+            `SELECT id, module_id, assignee_id, branch_name, execution_mode
+               FROM test_assignments WHERE id=$1 AND project_id=$2 AND is_active=TRUE FOR UPDATE`,
+            [payload.assignmentId, payload.projectId],
+          );
       if (!assignment.rows[0]) throw new Error("Assignment does not belong to this project.");
-      const assignmentModuleId = Number(assignment.rows[0].module_id);
+      if (String(assignment.rows[0].execution_mode) === "LOCAL") throw new Error("This assignment is configured for local DevQ runs, not CI.");
+      const assignmentModuleId = assignment.rows[0].module_id === null ? null : Number(assignment.rows[0].module_id);
       if (moduleId !== null && moduleId !== assignmentModuleId) {
         throw new Error("Assignment does not belong to this module.");
       }
       moduleId = assignmentModuleId;
+      if (String(assignment.rows[0].branch_name ?? "") !== payload.branch) throw new Error("Webhook branch does not match the assignment branch.");
+      workAssignment = {
+        id: Number(assignment.rows[0].id),
+        kind: payload.assignmentKind ?? "MODULE",
+        assigneeId: Number(assignment.rows[0].assignee_id),
+        branchName: payload.branch,
+      };
     }
     if (testingAssignmentId === null && payload.branch === "qa/tests") {
       const activeTestingAssignments = await client.query(
@@ -260,20 +275,34 @@ export async function recordCiWebhookEvent(
     const summary = `CI webhook ${payload.event} from ${source} (external run ${payload.externalId}).${gate}${suite}${counts}`.slice(0, 2000);
     const run = await client.query(
       `INSERT INTO test_runs
-        (project_id, module_id, assignment_id, testing_assignment_id, source, status, trigger, name, command_label, summary,
+        (project_id, module_id, assignment_id, project_assignment_id, testing_assignment_id, source, status, trigger, name, command_label, summary,
          external_source, external_run_id, external_actor, branch, commit_sha, pull_request_url, report_url,
          minimum_gate_status, test_suite_status, tests_total, tests_passed, tests_failed, tests_skipped,
          started_at, finished_at)
-       VALUES ($1,$2,$3,$4,'AUTOMATED',$5,'WEBHOOK',$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,now(),now())
+       VALUES ($1,$2,$3,$4,$5,'AUTOMATED',$6,'WEBHOOK',$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,now(),now())
        RETURNING id`,
       [
-        payload.projectId, moduleId, payload.assignmentId, testingAssignmentId, statusByEvent[payload.event], payload.runName,
+        payload.projectId, moduleId,
+        payload.assignmentKind === "MODULE" ? payload.assignmentId : null,
+        payload.assignmentKind === "PROJECT" ? payload.assignmentId : null,
+        testingAssignmentId, statusByEvent[payload.event], payload.runName,
         commandLabel, summary, source, payload.externalId, payload.actor, payload.branch, payload.commitSha,
         payload.pullRequestUrl, payload.reportUrl, payload.minimumGateStatus, payload.testSuiteStatus,
         payload.testsTotal, payload.testsPassed, payload.testsFailed, payload.testsSkipped,
       ],
     );
     const runId = Number(run.rows[0].id);
+
+    if (workAssignment && payload.event !== "RUN_CANCELLED") {
+      const table = workAssignment.kind === "PROJECT" ? "project_assignments" : "test_assignments";
+      await client.query(`UPDATE ${table} SET status='UNDER_REVIEW', updated_at=now() WHERE id=$1 AND is_active=TRUE`, [workAssignment.id]);
+      await client.query(
+        `INSERT INTO activity_log (actor_id, entity_type, entity_id, action, details)
+         VALUES ($1, $2, $3, 'assignment.ci_result_received', $4::jsonb)`,
+        [workAssignment.assigneeId, workAssignment.kind === "PROJECT" ? "project_assignment" : "test_assignment", workAssignment.id,
+          JSON.stringify({ projectId: payload.projectId, runId, branch: payload.branch, event: payload.event, automated: true })],
+      );
+    }
 
     if (payload.logs) {
       await persistWebhookLogs(client, runId, payload.logs);

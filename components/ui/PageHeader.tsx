@@ -1,7 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 
 type Props = {
-  title: string;
+  title: React.ReactNode;
   description?: React.ReactNode;
   icon?: LucideIcon;
   actions?: React.ReactNode;

@@ -4,9 +4,15 @@ import type { ParsedRepoUrl } from "./git";
 
 export const QA_TEST_BRANCH = "qa/tests";
 export const QA_TEST_ASSIGNMENT_BRANCH_PREFIX = "qa/assignment-";
+export const QA_WORK_MODULE_BRANCH_PREFIX = "qa/work-module-";
+export const QA_WORK_PROJECT_BRANCH_PREFIX = "qa/work-project-";
 
 export function testingAssignmentBranchName(assignmentId: number): string {
   return `${QA_TEST_ASSIGNMENT_BRANCH_PREFIX}${assignmentId}`;
+}
+
+export function workAssignmentBranchName(assignmentId: number, kind: "PROJECT" | "MODULE"): string {
+  return `${kind === "PROJECT" ? QA_WORK_PROJECT_BRANCH_PREFIX : QA_WORK_MODULE_BRANCH_PREFIX}${assignmentId}`;
 }
 
 type GitHubBranchInfo = { branch: typeof QA_TEST_BRANCH; defaultBranch: string; created: boolean };
@@ -112,4 +118,29 @@ export async function ensureGithubTestingAssignmentBranch(repo: ParsedRepoUrl, a
   const raced = await githubRequest<GitHubRef[]>(refsPath, { token: writeToken });
   if (raced.response.ok && Array.isArray(raced.data) && raced.data.some((entry) => entry.ref === `refs/heads/${branch}`)) return branch;
   throw new Error(`GitHub could not create ${branch} (${created.response.status}): ${apiMessage(created.data, `Check the token's permission to write repository contents. Base branch: ${qaBranch.defaultBranch}.`)}`);
+}
+
+export async function ensureGithubWorkAssignmentBranch(repo: ParsedRepoUrl, assignmentId: number, kind: "PROJECT" | "MODULE"): Promise<string> {
+  if (repo.provider !== "github" || repo.host !== "github.com") throw new Error("GitHub Actions assignment setup currently supports GitHub.com repositories.");
+  await ensureGithubQaTestsBranch(repo);
+  const writeToken = process.env.TESTHUB_GITHUB_WRITE_TOKEN?.trim();
+  if (!writeToken) throw new Error("Configure TESTHUB_GITHUB_WRITE_TOKEN with repository Contents write permission to create an assignment branch.");
+  const branch = workAssignmentBranchName(assignmentId, kind);
+  const basePath = `/repos/${encodeURIComponent(repo.owner)}/${encodeURIComponent(repo.repo)}`;
+  const refsPath = `${basePath}/git/matching-refs/heads/${branch}`;
+  const current = await githubRequest<GitHubRef[]>(refsPath, { token: writeToken });
+  if (!current.response.ok || !Array.isArray(current.data)) {
+    throw new Error(`Could not check assignment branch ${branch} (${current.response.status}): ${apiMessage(current.data, "Branch lookup failed.")}`);
+  }
+  if (current.data.some((entry) => entry.ref === `refs/heads/${branch}`)) return branch;
+  const baseRef = await githubRequest<{ object?: { sha?: string } }>(`${basePath}/git/ref/heads/${encodeURIComponent(QA_TEST_BRANCH)}`, { token: writeToken });
+  if (!baseRef.response.ok || !baseRef.data?.object?.sha) throw new Error(`Could not read ${QA_TEST_BRANCH} to create ${branch} (${baseRef.response.status}).`);
+  const created = await githubRequest<{ ref?: string }>(`${basePath}/git/refs`, {
+    method: "POST", token: writeToken,
+    body: { ref: `refs/heads/${branch}`, sha: baseRef.data.object.sha },
+  });
+  if (created.response.ok && created.data?.ref === `refs/heads/${branch}`) return branch;
+  const raced = await githubRequest<GitHubRef[]>(refsPath, { token: writeToken });
+  if (raced.response.ok && Array.isArray(raced.data) && raced.data.some((entry) => entry.ref === `refs/heads/${branch}`)) return branch;
+  throw new Error(`GitHub could not create ${branch} (${created.response.status}): ${apiMessage(created.data, "Check the token's repository Contents permission.")}`);
 }

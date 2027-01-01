@@ -9,6 +9,13 @@ export const assignmentStatuses = [
 
 export type AssignmentStatus = (typeof assignmentStatuses)[number];
 
+export const assignmentExecutionModes = ["LOCAL", "CI"] as const;
+export type AssignmentExecutionMode = (typeof assignmentExecutionModes)[number];
+export const assignmentExecutionModeLabels: Record<AssignmentExecutionMode, string> = {
+  LOCAL: "Local run",
+  CI: "GitHub Actions",
+};
+
 export const testingTypes = [
   "UNIT",
   "INTEGRATION",
@@ -48,18 +55,12 @@ export const assignmentCompletedStatus: AssignmentStatus = "APPROVED";
 export const projectStatuses = ["ACTIVE", "ARCHIVED"] as const;
 export type ProjectStatus = (typeof projectStatuses)[number];
 
-export const projectPhases = ["PLANNING", "DESIGN", "PROGRAMMING", "TESTING", "COMPLETE"] as const;
-export type ProjectPhase = (typeof projectPhases)[number];
-export const projectPhaseLabels: Record<ProjectPhase, string> = {
-  PLANNING: "Planning",
-  DESIGN: "Design",
-  PROGRAMMING: "Programming",
-  TESTING: "Testing",
-  COMPLETE: "Complete",
-};
-
-export const moduleAssignmentPhases = ["DESIGN", "FRONTEND", "BACKEND", "TESTING"] as const;
-export type ModuleAssignmentPhase = (typeof moduleAssignmentPhases)[number];
+// Assignment categories are independent work streams and do not come from a
+// project-level phase.
+export const workAssignmentPhases = ["DESIGN", "FRONTEND", "BACKEND", "TESTING"] as const;
+export type WorkAssignmentPhase = (typeof workAssignmentPhases)[number];
+export const moduleAssignmentPhases = workAssignmentPhases;
+export type ModuleAssignmentPhase = WorkAssignmentPhase;
 export const modulePhases = ["PLANNING", "DESIGN", "PROGRAMMING", "TESTING", "COMPLETE"] as const;
 export type ModulePhase = (typeof modulePhases)[number];
 

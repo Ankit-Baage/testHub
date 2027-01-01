@@ -8,10 +8,11 @@ import { DevCrewMark } from "../brand/DevCrewMark";
 import { DevCrewWordmark } from "../brand/DevCrewWordmark";
 
 const ROUTE_TITLES: [string, string][] = [
+  ["/assignments", "Assignments"],
   ["/dashboard", "Admin Dashboard"],
   ["/my-dashboard", "My Dashboard"],
   ["/projects", "Projects"],
-  ["/testing-assignments", "Testing Assignments"],
+  ["/testing-assignments", "Assignments"],
   ["/test-cases", "Test Cases"],
   ["/ai-drafts", "AI Drafts"],
   ["/runs", "Automation Runs"],
@@ -40,6 +41,54 @@ function resolvePageLabel(pathname: string): string {
 
 function BreadcrumbLabel() {
   const pathname = usePathname();
+  const assignmentMatch = pathname.match(/^\/assignments\/(\d+)(?:\/|$)/);
+  const assignmentId = assignmentMatch?.[1] ?? null;
+  const projectMatch = pathname.match(/^\/projects\/(\d+)(?:\/|$)/);
+  const projectId = projectMatch?.[1] ?? null;
+  const [projectLabel, setProjectLabel] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!projectId) {
+      setProjectLabel(null);
+      return;
+    }
+
+    const controller = new AbortController();
+    setProjectLabel(null);
+    fetch(`/api/projects/${projectId}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) throw new Error("Project unavailable");
+        const payload = await response.json() as { project?: { code?: string } };
+        setProjectLabel(payload.project?.code ? `${payload.project.code} #${projectId}` : `Project #${projectId}`);
+      })
+      .catch((error: unknown) => {
+        if (error instanceof Error && error.name === "AbortError") return;
+        setProjectLabel(`Project #${projectId}`);
+      });
+
+    return () => controller.abort();
+  }, [projectId]);
+
+  if (assignmentId) {
+    return (
+      <span className="flex min-w-0 items-center gap-2 truncate font-semibold text-ink" aria-label={`Assignments / #${assignmentId}`}>
+        <Link href="/assignments" className="shrink-0 text-muted no-underline transition hover:text-brand">Assignments</Link>
+        <span className="shrink-0 text-line">/</span>
+        <span className="truncate">#{assignmentId}</span>
+      </span>
+    );
+  }
+
+  if (projectId) {
+    return (
+      <span className="flex min-w-0 items-center gap-2 truncate font-semibold text-ink" aria-label={`Projects / ${projectLabel ?? `Project #${projectId}`}`}>
+        <Link href="/projects" className="shrink-0 text-muted no-underline transition hover:text-brand">Projects</Link>
+        <span className="shrink-0 text-line">/</span>
+        <span className="truncate">{projectLabel ?? `Project #${projectId}`}</span>
+      </span>
+    );
+  }
+
   return (
     <span className="truncate font-semibold text-ink">
       {resolvePageLabel(pathname)}

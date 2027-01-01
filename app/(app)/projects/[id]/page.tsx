@@ -9,26 +9,18 @@ import { StatusBadge } from "../../../../components/ui/StatusBadge";
 import { RecordTable } from "../../../../components/ui/RecordTable";
 import { listProjectChangeHistory, type ProjectChangeHistoryRow } from "../../../../lib/data/activity";
 import { requireUser } from "../../../../lib/auth/session";
-import { isAdmin, isTechLead, roles } from "../../../../config/auth";
+import { isAdmin, isTechLead } from "../../../../config/auth";
 import { getProjectById, listModulesForUser } from "../../../../lib/data/projects";
-import { listProjectAssignmentsForProject, listModuleAssignmentsForProject, listModuleAssignmentsForUser } from "../../../../lib/data/assignments";
-import { listAssignableTeamMembers } from "../../../../lib/data/team";
 import { listRepoRunsForProject, listRepoRunSteps } from "../../../../lib/data/repo-runs";
 import { listRunReportFiles } from "../../../../lib/data/run-reports";
-import { formatStatus, moduleAssignmentPhaseLabels, modulePhaseLabels, projectPhaseLabels } from "../../../../lib/data/types";
-import { ActionForm } from "../../../../components/ui/ActionForm";
-import { RepoCloneButton } from "../../../../components/ui/RepoCloneButton";
-import { CloneTestingRepositoryButton } from "../../../../features/testing-assignments/CloneTestingRepositoryButton";
-import { ProjectEditModal } from "../../../../modules/lead/projects/ProjectEditModal";
-import { ModuleCreateModal } from "../../../../modules/lead/projects/ModuleCreateModal";
-import { ProjectModulesTable } from "../../../../modules/lead/projects/ProjectModulesTable";
+import { formatStatus, moduleAssignmentPhaseLabels, modulePhaseLabels } from "../../../../lib/data/types";
+import { ProjectEditModal } from "../../../../modules/tech-lead/projects/ProjectEditModal";
+import { ModuleCreateModal } from "../../../../modules/tech-lead/projects/ModuleCreateModal";
+import { ProjectModulesTable } from "../../../../modules/tech-lead/projects/ProjectModulesTable";
 import { projectSourceHref } from "../../../../lib/projects/source";
 import { formatDurationMs } from "../../../../lib/repo-runs/plan";
-import { startRepoRunAction } from "../../../../features/repo-runs/actions";
-import { PrepareQaBranchButton } from "../../../../features/repo-runs/PrepareQaBranchButton";
 import { listPublishedTestingReportsForUser, listTestingAssignmentsForUser } from "../../../../lib/data/testing-assignments";
 import { TestingReportsPanel } from "../../../../features/testing-assignments/TestingReportsPanel";
-import { TestingAssignmentCreateModal } from "../../../../features/testing-assignments/TestingAssignmentCreateModal";
 
 export const metadata = { title: "Project — DevCrew" };
 
@@ -64,12 +56,17 @@ function historyDetails(entry: ProjectChangeHistoryRow): string {
       return `${label}: ${from} → ${to}`;
     }).join(" · ");
   }
-  if (entry.action === "project.created") return `${String(details.code ?? "")} · ${modulePhaseLabels[String(details.phase ?? "PLANNING")] ?? String(details.phase ?? "Planning")}`;
+  if (entry.action === "project.created") return String(details.code ?? "Project created");
   if (entry.action === "project_assignment.saved") return `${String(details.assigneeName ?? "Team member")} · ${modulePhaseLabels[String(details.phase ?? "")] ?? String(details.phase ?? "")} · ${formatStatus(String(details.status ?? "NOT_STARTED"))}`;
   if (entry.action === "project_assignment.status_changed") return `${String(details.assigneeName ?? "Team member")} · ${formatStatus(String(details.previousStatus ?? ""))} → ${formatStatus(String(details.status ?? ""))}`;
   if (entry.action === "project_assignment.removed") return `${String(details.assigneeName ?? "Team member")} unassigned`;
-  if (entry.action === "module.created") return `${String(details.code ?? "")} · ${modulePhaseLabels[String(details.phase ?? "PLANNING")] ?? String(details.phase ?? "Planning")}`;
-  if (entry.action === "module_assignment.saved") return `${String(details.assigneeName ?? "Team member")} · ${moduleAssignmentPhaseLabels[String(details.phase ?? "TESTING") as keyof typeof moduleAssignmentPhaseLabels]} · ${formatStatus(String(details.status ?? "NOT_STARTED"))}`;
+  if (entry.action === "module.created") {
+    return String(details.code ?? "Module created");
+  }
+  if (entry.action === "module_assignment.saved") {
+    const phase = String(details.phase ?? "TESTING");
+    return `${String(details.assigneeName ?? "Team member")} · ${moduleAssignmentPhaseLabels[phase as keyof typeof moduleAssignmentPhaseLabels] ?? formatStatus(phase)} · ${formatStatus(String(details.status ?? "NOT_STARTED"))}`;
+  }
   if (entry.action === "module_assignment.status_changed") return `${String(details.assigneeName ?? "Team member")} · ${formatStatus(String(details.previousStatus ?? ""))} → ${formatStatus(String(details.status ?? ""))}`;
   if (entry.action === "module_assignment.removed") return `${String(details.assigneeName ?? "Team member")} unassigned`;
   if (entry.action === "testing_assignment.created") {
@@ -120,21 +117,16 @@ async function ProjectDetailContent({ params }: Props) {
   const user = await requireUser();
   const admin = isAdmin(user.role);
   const canAssign = isTechLead(user.role);
-  const canViewAssignments = admin || canAssign;
   const project = await getProjectById(user, projectId);
   if (!project) notFound();
 
-  const [modules, projectAssignments, moduleAssignments, teamMembers, testingAssignments, publishedTestingReports, repoRuns] = await Promise.all([
+  const [modules, testingAssignments, publishedTestingReports, repoRuns] = await Promise.all([
     listModulesForUser(user, projectId),
-    canViewAssignments ? listProjectAssignmentsForProject(projectId) : Promise.resolve([]),
-    canViewAssignments ? listModuleAssignmentsForProject(projectId) : listModuleAssignmentsForUser(Number(user.id)).then((rows) => rows.filter((row) => row.projectId === projectId)),
-    canAssign ? listAssignableTeamMembers(user) : Promise.resolve([]),
     listTestingAssignmentsForUser(user, projectId),
     listPublishedTestingReportsForUser(user.id, projectId),
     listRepoRunsForProject(user, projectId, 20),
   ]);
   const projectHistory = await listProjectChangeHistory(projectId);
-  const hasGithubCiSetup = projectHistory.some((entry) => entry.action === "project.github_ci_configured");
   const projectOnlyRuns = repoRuns.filter((run) => run.moduleId === null);
   const repoRunsWithDetails = await Promise.all(
     projectOnlyRuns.map(async (run) => ({
@@ -144,52 +136,11 @@ async function ProjectDetailContent({ params }: Props) {
     })),
   );
   const sourceHref = projectSourceHref(project.sourceType, project.sourceLocation);
-  const activeProjectAssignments = projectAssignments.filter((a) => a.isActive);
-  const activeModuleAssignments = moduleAssignments.filter((a) => a.isActive);
-  const assignableMembers = [
-    ...teamMembers.map((member) => ({ id: member.id, name: member.name, designation: member.designation, role: member.role })),
-    ...(canAssign ? [{ id: user.id, name: user.name ?? "Tech Lead", designation: "Tech Lead", role: "tech_lead" }] : []),
-  ];
-  const testingMembers = assignableMembers
-    .filter((member) => member.role === roles.tester || member.role === roles.techLead)
-    .map((member) => ({
-      id: member.id,
-      name: member.name,
-      designation: member.designation,
-      isSelf: member.role === roles.techLead && member.id === user.id,
-    }));
-  const projectTesters = [...new Set(testingAssignments
-    .filter((assignment) => assignment.scope === "PROJECT")
-    .map((assignment) => assignment.testerName))];
-  const moduleAssignmentSummary = new Map<number, { assignees: string[]; completedAt: Date | null }>();
-  for (const mod of modules) {
-    const assignments = activeModuleAssignments.filter((assignment) => assignment.moduleId === mod.id);
-    const testingAssignments = assignments.filter((assignment) => assignment.phase === "TESTING");
-    const completed = mod.phase === "COMPLETE" && testingAssignments.length > 0 && testingAssignments.every((assignment) => assignment.status === "APPROVED");
-    const completedAt = completed
-      ? testingAssignments.reduce<Date | null>((latest, assignment) => {
-          const completedDate = assignment.dueDate ? new Date(`${assignment.dueDate}T00:00:00`) : assignment.updatedAt;
-          return !latest || completedDate > latest ? completedDate : latest;
-        }, null)
-      : null;
-    moduleAssignmentSummary.set(mod.id, {
-      assignees: [...new Set(assignments.map((assignment) => assignment.assigneeName))],
-      completedAt,
-    });
-  }
 
   return (
     <main className="space-y-6">
       <PageHeader
-        title={project.name}
-        description={
-          <>
-            <Link href="/projects" className="ui-link">Projects</Link> / {project.code}
-            <br />
-            {project.description || "No description."}
-            <span className="ml-2 inline-flex align-middle"><StatusBadge value={project.status} /></span>
-          </>
-        }
+        title={<span className="flex flex-wrap items-center gap-2.5">{project.name}<StatusBadge value={project.status} /></span>}
         icon={FolderKanban}
       />
 
@@ -200,15 +151,11 @@ async function ProjectDetailContent({ params }: Props) {
             <p className="mt-1 text-sm text-muted">Core details and the source connected to this project.</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
-          {canAssign && project.sourceType === "GIT" && sourceHref?.includes("github.com") && <PrepareQaBranchButton projectId={project.id} sourceHref={sourceHref} />}
-          {canAssign && <TestingAssignmentCreateModal projects={[{ id: project.id, name: project.name, code: project.code }]} modules={modules.map((mod) => ({ id: mod.id, projectId: project.id, name: mod.name, code: mod.code }))} testers={testingMembers} initialProjectId={project.id} triggerLabel={projectTesters.length ? "Test Assigned" : "Assign testing"} />}
-          {isTechLead(user.role) && <ProjectEditModal members={assignableMembers} project={{
+          {isTechLead(user.role) && <ProjectEditModal project={{
             id: project.id,
             name: project.name,
             code: project.code,
             status: project.status,
-            phase: project.phase,
-            assignedMemberIds: activeProjectAssignments.map((assignment) => assignment.assigneeId),
             description: project.description,
             sourceType: project.sourceType,
             sourceLocation: project.sourceLocation,
@@ -216,81 +163,38 @@ async function ProjectDetailContent({ params }: Props) {
           </div>
         </header>
 
-        <dl className="grid gap-x-6 gap-y-5 py-5 sm:grid-cols-2 lg:grid-cols-3">
+        <dl className="grid gap-x-6 gap-y-5 py-5 sm:grid-cols-2 lg:grid-cols-5">
           <div className="min-w-0"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Project name</dt><dd className="mt-1.5 break-words text-sm font-semibold text-ink">{project.name}</dd></div>
           <div className="min-w-0"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Project code</dt><dd className="mt-1.5 break-all font-mono text-sm font-medium text-ink">{project.code}</dd></div>
-          <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Status</dt><dd className="mt-2"><StatusBadge value={project.status} /></dd></div>
-          <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Project phase</dt><dd className="mt-1.5 text-sm font-semibold text-ink">{projectPhaseLabels[project.phase] ?? project.phase}</dd></div>
-          <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Assigned To</dt><dd className="mt-1.5 text-sm font-semibold text-ink">{activeProjectAssignments.length ? [...new Set(activeProjectAssignments.map((assignment) => assignment.assigneeName))].join(", ") : "Not assigned"}</dd></div>
-          {projectTesters.length > 0 && <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Testing assigned to</dt><dd className="mt-1.5 text-sm font-semibold text-ink">{projectTesters.join(", ")}</dd></div>}
-          <div className="lg:col-span-3"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Description</dt><dd className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-ink">{project.description?.trim() || <span className="text-muted">Description is not currently available.</span>}</dd></div>
+          <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Modules</dt><dd className="mt-1.5 text-sm font-semibold text-ink">{modules.length}</dd></div>
+          <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Last edited</dt><dd className="mt-1.5 text-sm font-medium text-ink">{project.updatedAt.toISOString().slice(0, 10)}</dd></div>
+          <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Created</dt><dd className="mt-1.5 text-sm font-medium text-ink">{project.createdAt.toISOString().slice(0, 10)}</dd></div>
           <div><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Source type</dt><dd className="mt-1.5 text-sm font-medium text-ink">{project.sourceType === "GIT" ? <span className="inline-flex items-center gap-1.5"><GitBranch className="h-3.5 w-3.5 text-brand" aria-hidden="true" /> GitHub / Git</span> : project.sourceType === "LOCAL" ? <span className="inline-flex items-center gap-1.5"><FolderOpenDot className="h-3.5 w-3.5 text-amber-600" aria-hidden="true" /> Local folder</span> : "Not configured"}</dd></div>
-          <div className="min-w-0 lg:col-span-2"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Source location</dt><dd className="mt-1.5 break-all text-sm text-ink">{project.sourceLocation ? project.sourceType === "GIT" ? <a href={sourceHref ?? project.sourceLocation} target="_blank" rel="noreferrer noopener" className="font-mono text-brand underline decoration-brand/30 underline-offset-2">{project.sourceLocation}</a> : <span className="font-mono">{project.sourceLocation}</span> : <span className="text-muted">No source location configured.</span>}</dd></div>
+          <div className="min-w-0 lg:col-span-4"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Source location</dt><dd className="mt-1.5 break-all text-sm text-ink">{project.sourceLocation ? project.sourceType === "GIT" ? <a href={sourceHref ?? project.sourceLocation} target="_blank" rel="noreferrer noopener" className="font-mono text-brand underline decoration-brand/30 underline-offset-2">{project.sourceLocation}</a> : <span className="font-mono">{project.sourceLocation}</span> : <span className="text-muted">No source location configured.</span>}</dd></div>
+          <div className="sm:col-span-2 lg:col-span-5"><dt className="text-xs font-semibold uppercase tracking-wide text-muted">Description</dt><dd className="mt-1.5 whitespace-pre-wrap text-sm leading-relaxed text-ink">{project.description?.trim() || <span className="text-muted">Description is not currently available.</span>}</dd></div>
         </dl>
 
-        <div className="flex flex-col gap-4 border-t border-line pt-4 sm:flex-row sm:items-center sm:justify-between">
-          <div className="flex flex-wrap gap-x-5 gap-y-1 text-xs text-muted">
-            <span>Created <span className="font-medium text-ink">{project.createdAt.toISOString().slice(0, 10)}</span></span>
-            <span>Last edited <span className="font-medium text-ink">{project.updatedAt.toISOString().slice(0, 10)}</span></span>
-            <span>Modules <span className="font-medium text-ink">{modules.length}</span></span>
-          </div>
-          <div className="flex shrink-0 flex-wrap items-center gap-3">
-            {project.sourceType === "GIT" && project.sourceLocation && (user.role === roles.tester
-              ? <CloneTestingRepositoryButton
-                  repoUrl={project.sourceLocation}
-                  branchName={testingAssignments.length === 1 ? testingAssignments[0].branchName : "qa/tests"}
-                  githubCiConfigured={hasGithubCiSetup}
-                />
-              : <RepoCloneButton projectId={project.id} repoUrl={project.sourceLocation} />)}
-            {project.sourceLocation && (canAssign || admin) && (
-              <ActionForm action={startRepoRunAction} submitLabel="Run project test" pendingLabel="Starting..." className="shrink-0">
-                <input type="hidden" name="projectId" value={project.id} />
-                <input type="hidden" name="sourceType" value={project.sourceType ?? "GIT"} />
-                {project.sourceType === "LOCAL" ? <input type="hidden" name="localPath" value={project.sourceLocation ?? ""} /> : <>
-                  <input type="hidden" name="repoUrl" value={project.sourceLocation ?? ""} />
-                  <input type="hidden" name="branch" value="main" />
-                  <input type="hidden" name="defaultBranch" value="main" />
-                </>}
-              </ActionForm>
-            )}
-          </div>
-        </div>
-        {user.role === roles.tester && project.sourceType === "GIT" && project.sourceLocation && <p className="mt-3 rounded-xl border border-brand/15 bg-brand-soft/30 px-3 py-2.5 text-xs leading-relaxed text-muted">
-          {hasGithubCiSetup
-            ? <>GitHub Actions is set up for this project. Clone locally to write and run tests; pushes on the assignment branch will report back to TestHub.</>
-            : <>GitHub Actions is not set up for this project yet. Clone the repository locally, run the tests, and submit the result through the local run flow.</>}
-          {testingAssignments.length > 1 && <> For a specific assignment branch, use <span className="font-semibold text-ink">Clone locally</span> on that testing assignment.</>}
-        </p>}
       </section>
 
-      <section className="ui-card overflow-hidden">
+      <section id="modules" className="ui-card overflow-hidden scroll-mt-6">
         <header className="flex flex-wrap items-center justify-between gap-3 border-b border-line px-4 py-4 sm:px-5">
           <div>
             <h2 className="text-base font-bold text-ink">Modules</h2>
-            <p className="mt-1 text-sm text-muted">Modules are listed in the order they were created.</p>
+            <p className="mt-1 text-sm text-muted">Modules and their department work are managed here.</p>
           </div>
           {canAssign && <ModuleCreateModal projectId={project.id} />}
         </header>
-      {modules.length === 0 ? (
+          {modules.length === 0 ? (
           <p className="p-5 text-sm text-muted">{admin || canAssign ? "No modules have been added to this project yet." : "No modules assigned to you in this project."}</p>
         ) : <ProjectModulesTable
-          projectId={project.id}
-          assignableMembers={canAssign ? assignableMembers : undefined}
           modules={modules.map((mod) => {
-            const summary = moduleAssignmentSummary.get(mod.id);
-            const activeAssignments = activeModuleAssignments.filter((assignment) => assignment.moduleId === mod.id);
             return {
               id: mod.id,
-              projectId: project.id,
               name: mod.name,
               code: mod.code,
               description: mod.description ?? "",
-              phase: mod.phase,
               isActive: mod.isActive,
               createdAt: mod.createdAt.toISOString().slice(0, 10),
-              completedAt: summary?.completedAt?.toISOString().slice(0, 10) ?? "",
-              assignedNames: [...new Set(activeAssignments.map((assignment) => assignment.assigneeName))],
-              assignedMemberId: activeAssignments[0]?.assigneeId,
             };
           })}
         />}
@@ -318,7 +222,7 @@ async function ProjectDetailContent({ params }: Props) {
 
         {repoRunsWithDetails.length === 0 ? (
           <p className="mt-4 text-sm text-muted">
-            No test history yet for this project. {project.sourceLocation ? "Use “Run project test” above to create the first run." : "Set a project source, then run a test."}
+            No project test history is available yet.
           </p>
         ) : (
           <div className="mt-4 space-y-4">

@@ -9,6 +9,7 @@ export type CiWebhookPayload = {
   runName: string;
   moduleId: number | null;
   assignmentId: number | null;
+  assignmentKind?: "PROJECT" | "MODULE";
   testingAssignmentId?: number | null;
   actor: string;
   branch: string;
@@ -25,7 +26,7 @@ export type CiWebhookPayload = {
 };
 
 const allowedKeys = new Set([
-  "projectId", "source", "event", "externalId", "runName", "moduleId", "assignmentId", "testingAssignmentId",
+  "projectId", "source", "event", "externalId", "runName", "moduleId", "assignmentId", "assignmentKind", "testingAssignmentId",
   "actor", "branch", "commitSha", "pullRequestUrl", "reportUrl", "minimumGateStatus",
   "testSuiteStatus", "testsTotal", "testsPassed", "testsFailed", "testsSkipped", "logs",
 ]);
@@ -113,6 +114,8 @@ export function parseCiWebhookPayload(raw: unknown): CiWebhookPayload {
   const testsPassed = optionalCount(input.testsPassed, "testsPassed");
   const testsFailed = optionalCount(input.testsFailed, "testsFailed");
   const testsSkipped = optionalCount(input.testsSkipped, "testsSkipped");
+  const assignmentKind = input.assignmentKind === undefined ? "MODULE" : String(input.assignmentKind).toUpperCase();
+  if (assignmentKind !== "PROJECT" && assignmentKind !== "MODULE") throw new Error("assignmentKind is invalid.");
   if ([testsTotal, testsPassed, testsFailed, testsSkipped].some((count) => count !== null) &&
       [testsTotal, testsPassed, testsFailed, testsSkipped].some((count) => count === null)) {
     throw new Error("All test counts must be provided together.");
@@ -133,6 +136,7 @@ export function parseCiWebhookPayload(raw: unknown): CiWebhookPayload {
     runName: rawName || `CI ${input.event}`,
     moduleId: optionalId(input.moduleId, "moduleId"),
     assignmentId: optionalId(input.assignmentId, "assignmentId"),
+    assignmentKind,
     testingAssignmentId: optionalId(input.testingAssignmentId, "testingAssignmentId"),
     actor,
     branch,

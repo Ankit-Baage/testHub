@@ -9,6 +9,7 @@ import { StatusBadge } from "../../components/ui/StatusBadge";
 import { formatStatus } from "../../lib/data/types";
 import type { TestingAssignmentRow } from "../../lib/data/testing-assignments";
 import { DevqShareCommandButton } from "../devq/DevqShareCommandButton";
+import { assignmentDetailHref } from "../../lib/data/assignment-route";
 
 const column = createUiColumnHelper<TestingAssignmentRow>();
 
@@ -51,7 +52,7 @@ const columns: UiColumnDef<TestingAssignmentRow>[] = [
   column.display({
     id: "actions",
     header: "Actions",
-    cell: ({ row }) => <div className="flex flex-wrap items-center gap-2">{!row.original.githubCiConfigured && <DevqShareCommandButton projectCode={row.original.projectCode} moduleCode={row.original.scope === "MODULE" ? row.original.moduleCode : null} compact />}<Link href={`/testing-assignments/${row.original.id}`} className="ui-link inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap text-xs font-semibold no-underline">
+    cell: ({ row }) => <div className="flex flex-wrap items-center gap-2">{!row.original.githubCiConfigured && <DevqShareCommandButton projectCode={row.original.projectCode} moduleCode={row.original.scope === "MODULE" ? row.original.moduleCode : null} compact />}<Link href={assignmentDetailHref(row.original.publicId)} className="ui-link inline-flex min-h-9 items-center gap-1.5 whitespace-nowrap text-xs font-semibold no-underline">
       View assignment <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
     </Link></div>,
   }),
@@ -115,8 +116,8 @@ export function LeadTestingAssignmentsTable({ assignments }: { assignments: Test
     data={filteredAssignments}
     columns={columns}
     getRowId={(assignment) => String(assignment.id)}
-    getRowHref={(assignment) => `/testing-assignments/${assignment.id}`}
-    getRowLabel={(assignment) => `Open testing assignment ${assignment.id}: ${assignment.projectName}, ${assignment.scope === "MODULE" ? assignment.moduleName : "whole project"}`}
+    getRowHref={(assignment) => assignmentDetailHref(assignment.publicId)}
+    getRowLabel={(assignment) => `Open testing assignment ${assignment.publicId}: ${assignment.projectName}, ${assignment.scope === "MODULE" ? assignment.moduleName : "whole project"}`}
     searchPlaceholder="Search project, module, tester, or status..."
     emptyTitle="No assignments match these filters"
     emptyDescription="Try another project or module filter, or clear the filters to see all testing assignments."

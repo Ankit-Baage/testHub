@@ -13,7 +13,7 @@ export async function loadGrants(userId: string): Promise<{
   projectGrants: ProjectGrant[];
   moduleGrants: ModuleGrant[];
 }> {
-  const [projects, modules] = await Promise.all([
+  const [projects, modules, departmentModules] = await Promise.all([
     pool.query(
       `SELECT project_id, assignee_id
          FROM project_assignments
@@ -23,6 +23,12 @@ export async function loadGrants(userId: string): Promise<{
     pool.query(
       `SELECT module_id, project_id, assignee_id
          FROM test_assignments
+        WHERE is_active = TRUE AND assignee_id = $1`,
+      [userId],
+    ),
+    pool.query(
+      `SELECT module_id, project_id, assignee_id
+         FROM module_department_assignments
         WHERE is_active = TRUE AND assignee_id = $1`,
       [userId],
     ),
@@ -50,7 +56,10 @@ export async function loadGrants(userId: string): Promise<{
       moduleId: Number(row.module_id),
       projectId: Number(row.project_id),
       assigneeId: String(row.assignee_id),
-    })).concat(testingModules.rows.map((row) => ({ moduleId: Number(row.module_id), projectId: Number(row.project_id), assigneeId: String(row.assignee_id) }))),
+    })).concat(
+      departmentModules.rows.map((row) => ({ moduleId: Number(row.module_id), projectId: Number(row.project_id), assigneeId: String(row.assignee_id) })),
+      testingModules.rows.map((row) => ({ moduleId: Number(row.module_id), projectId: Number(row.project_id), assigneeId: String(row.assignee_id) })),
+    ),
   };
 }
 
@@ -93,7 +102,13 @@ export async function canAccessProject(
       WHERE is_active = TRUE AND project_id = $1 AND tester_id = $2 LIMIT 1`,
     [projectId, user.id],
   );
-  return (testingAssignment.rowCount ?? 0) > 0;
+  if ((testingAssignment.rowCount ?? 0) > 0) return true;
+  const departmentAssignment = await pool.query(
+    `SELECT 1 FROM module_department_assignments
+      WHERE is_active = TRUE AND project_id = $1 AND assignee_id = $2 LIMIT 1`,
+    [projectId, user.id],
+  );
+  return (departmentAssignment.rowCount ?? 0) > 0;
 }
 
 export async function canAccessModule(

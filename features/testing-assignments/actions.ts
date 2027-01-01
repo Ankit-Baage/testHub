@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { requireTechLead, requireUser } from "../../lib/auth/session";
 import { pool } from "../../lib/db";
 import { recordActivity } from "../../lib/data/activity";
-import { testingTypes, type TestingType } from "../../lib/data/types";
+import { assignmentExecutionModes, testingTypes, type TestingType } from "../../lib/data/types";
 import { ensureGithubTestingAssignmentBranch, testingAssignmentBranchName } from "../../lib/repo-runs/github-qa-branch";
 import { provisionGithubRepoForTestHub } from "../../lib/repo-runs/github-ci-setup";
 import { parseAndValidateRepoUrl } from "../../lib/repo-runs/git";
@@ -50,6 +50,7 @@ export async function createTestingAssignmentAction(_prev: ActionState, formData
     const testerId = parsePositiveId(formData.get("testerId"), "testerId");
     const instructions = readText(formData, "instructions", { required: true, max: 4000 });
     const dueDate = parseDueDate(formData.get("dueDate"));
+    const executionMode = parseEnum(formData.get("executionMode"), assignmentExecutionModes, "executionMode");
     const types = [...new Set(formData.getAll("testTypes").map((value) => String(value)))] as TestingType[];
     if (types.length === 0 || types.some((type) => !(testingTypes as readonly string[]).includes(type))) {
       throw new ValidationError("Choose at least one valid testing type.");
@@ -72,24 +73,31 @@ export async function createTestingAssignmentAction(_prev: ActionState, formData
       }
       sourceLocation = String(project.rows[0].source_location ?? "");
       hasGitSource = String(project.rows[0].source_type) === "GIT";
+      if (executionMode === "CI") {
+        if (!hasGitSource || !sourceLocation) throw new ValidationError("GitHub Actions requires a GitHub repository source on this project.");
+        let repo;
+        try { repo = parseAndValidateRepoUrl(sourceLocation); }
+        catch { throw new ValidationError("GitHub Actions requires a valid GitHub repository URL on this project."); }
+        if (repo.provider !== "github" || repo.host !== "github.com") throw new ValidationError("GitHub Actions assignment setup currently supports GitHub.com repositories.");
+      }
       const tester = await client.query(
         `SELECT id, name FROM users
           WHERE id = $1 AND is_active = TRUE AND removed_at IS NULL
-            AND ((id = $2 AND role = 'tech_lead') OR (role = 'tester' AND team_lead_id = $2))`,
+            AND ((id = $2 AND role = 'tech_lead') OR (team_lead_id = $2 AND role IN ('frontend_engineer', 'backend_engineer', 'tester', 'designer')))` ,
         [testerId, lead.id],
       );
-      if (!tester.rows[0]) throw new ValidationError("Choose yourself or an active tester from your team.");
+      if (!tester.rows[0]) throw new ValidationError("Choose yourself or an active member from your team.");
 
       const inserted = await client.query(
         `INSERT INTO testing_assignments
-          (project_id, module_id, scope, tester_id, assigned_by, test_types, instructions, due_date)
-         VALUES ($1,$2,$3,$4,$5,$6::text[],$7,$8)
+          (project_id, module_id, scope, tester_id, assigned_by, test_types, instructions, due_date, execution_mode)
+         VALUES ($1,$2,$3,$4,$5,$6::text[],$7,$8,$9)
          RETURNING id`,
-        [projectId, moduleId, scope, testerId, lead.id, types, instructions, dueDate],
+        [projectId, moduleId, scope, testerId, lead.id, types, instructions, dueDate, executionMode],
       );
       const assignmentId = Number(inserted.rows[0].id);
       createdAssignmentId = assignmentId;
-      const branchName = testingAssignmentBranchName(assignmentId);
+      const branchName = executionMode === "CI" ? testingAssignmentBranchName(assignmentId) : "";
       await client.query("UPDATE testing_assignments SET branch_name = $2 WHERE id = $1", [assignmentId, branchName]);
       if (project.rows[0].source_type === "GIT") {
         await client.query(
@@ -118,7 +126,7 @@ export async function createTestingAssignmentAction(_prev: ActionState, formData
       client.release();
     }
 
-    if (hasGitSource && sourceLocation) {
+    if (executionMode === "CI" && hasGitSource && sourceLocation) {
       try {
         const repo = parseAndValidateRepoUrl(sourceLocation);
         if (repo.provider === "github") {

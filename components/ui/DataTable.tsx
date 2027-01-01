@@ -76,7 +76,7 @@ export function DataTable<TData extends RowData>({
   enableSearch = true,
   className = "",
   bare = false,
-  centered = false,
+  centered = true,
   getRowLabel,
 }: Props<TData>) {
   const [sorting, setSorting] = useState<SortingState>([]);

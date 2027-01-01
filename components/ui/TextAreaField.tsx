@@ -1,3 +1,6 @@
+"use client";
+
+import { useCallback, useEffect, useRef } from "react";
 import { AlertCircle, CheckCircle2, Loader2 } from "lucide-react";
 import { resolveFieldState, type FieldState } from "./TextField";
 
@@ -32,12 +35,27 @@ export function TextAreaField({
   disabled,
   required,
   rows = 4,
+  onChange,
+  value,
+  defaultValue,
   ...props
 }: Props) {
   const resolved = resolveFieldState({ state, error, success, disabled });
   const message = error || success || hint;
   const messageId = id ? `${id}-message` : undefined;
   const isDisabled = disabled || resolved === "disabled" || resolved === "loading";
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const resizeToContent = useCallback(() => {
+    const textarea = textareaRef.current;
+    if (!textarea) return;
+    textarea.style.height = "auto";
+    textarea.style.height = `${textarea.scrollHeight}px`;
+    textarea.style.overflowY = "hidden";
+  }, []);
+
+  useEffect(() => {
+    resizeToContent();
+  }, [defaultValue, resizeToContent, value]);
 
   return (
     <div className={containerClassName}>
@@ -47,14 +65,21 @@ export function TextAreaField({
       </label>
       <div className="relative">
         <textarea
+          ref={textareaRef}
           id={id}
           rows={rows}
+          value={value}
+          defaultValue={defaultValue}
           disabled={isDisabled}
           required={required}
           aria-invalid={resolved === "failed" ? true : undefined}
           aria-busy={resolved === "loading" ? true : undefined}
           aria-describedby={message ? messageId : undefined}
           className={`block w-full resize-y rounded-xl border px-3.5 py-2.5 text-sm leading-relaxed shadow-xs outline-none transition-all duration-200 ease-out focus-visible:ring-4 disabled:pointer-events-none ${stateClasses[resolved]} ${className}`}
+          onChange={(event) => {
+            onChange?.(event);
+            resizeToContent();
+          }}
           {...props}
         />
         {resolved === "loading" && (

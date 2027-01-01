@@ -38,7 +38,7 @@ const columns: UiColumnDef<RepoRunRow>[] = [
     header: "Project",
     enableSorting: false,
     cell: (info) => (
-      <div className="min-w-32 text-left">
+      <div className="min-w-32 text-center">
         <div className="font-semibold text-ink">{info.getValue() ?? "Local run"}</div>
         <div className="mt-0.5 font-mono text-[11px] text-muted">{info.row.original.projectCode ?? "—"}</div>
       </div>
@@ -48,7 +48,7 @@ const columns: UiColumnDef<RepoRunRow>[] = [
     header: "Module",
     enableSorting: false,
     cell: (info) => (
-      <div className="min-w-28 text-left">
+      <div className="min-w-28 text-center">
         <div className="font-semibold text-ink">{info.getValue() ?? "Whole project"}</div>
         <div className="mt-0.5 font-mono text-[11px] text-muted">{info.row.original.moduleCode ?? "—"}</div>
       </div>
@@ -58,7 +58,7 @@ const columns: UiColumnDef<RepoRunRow>[] = [
     header: "Source",
     enableSorting: false,
     cell: (info) => (
-      <div className="flex max-w-[340px] items-center gap-2">
+      <div className="mx-auto flex max-w-[340px] items-center justify-center gap-2">
         <span className="ui-badge ui-badge-info shrink-0">
           {info.row.original.sourceType === "LOCAL" ? "LOCAL" : "GIT"}
         </span>

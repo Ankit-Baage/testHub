@@ -1,12 +1,13 @@
 import "server-only";
 
-import { isAdmin, isTechLead, roles } from "../../config/auth";
+import { isAdmin, isTechLead } from "../../config/auth";
 import { pool } from "../db";
-import type { TestingAssignmentStatus, TestingType } from "./types";
+import type { AssignmentExecutionMode, TestingAssignmentStatus, TestingType } from "./types";
 import { dateOnly } from "./date-only";
 
 export type TestingAssignmentRow = {
   id: number;
+  publicId: number;
   projectId: number;
   projectName: string;
   projectCode: string;
@@ -20,11 +21,13 @@ export type TestingAssignmentRow = {
   testerId: string;
   testerName: string;
   testerEmail: string;
+  testerRole: string;
   leadName: string;
   assignedByName: string;
   testTypes: TestingType[];
   instructions: string;
   branchName: string;
+  executionMode: AssignmentExecutionMode;
   dueDate: string | null;
   status: TestingAssignmentStatus;
   createdAt: Date;
@@ -136,6 +139,7 @@ function mapRow(row: Record<string, unknown>): TestingAssignmentRow {
   };
   return {
     id: Number(row.id),
+    publicId: Number(row.public_id),
     projectId: Number(row.project_id),
     projectName: String(row.project_name),
     projectCode: String(row.project_code),
@@ -149,11 +153,13 @@ function mapRow(row: Record<string, unknown>): TestingAssignmentRow {
     testerId: String(row.tester_id),
     testerName: String(row.tester_name),
     testerEmail: String(row.tester_email),
+    testerRole: String(row.tester_role ?? ""),
     leadName: String(row.lead_name),
     assignedByName: String(row.assigned_by_name),
     testTypes: (Array.isArray(row.test_types) ? row.test_types : []) as TestingType[],
     instructions: String(row.instructions ?? ""),
     branchName: String(row.branch_name ?? ""),
+    executionMode: String(row.execution_mode ?? "LOCAL") as AssignmentExecutionMode,
     dueDate: dateOnly(row.due_date),
     status: row.status as TestingAssignmentStatus,
     createdAt: row.created_at as Date,
@@ -165,7 +171,7 @@ function mapRow(row: Record<string, unknown>): TestingAssignmentRow {
 }
 
 const queryBase = `
-  SELECT a.id, a.project_id, p.name AS project_name, p.code AS project_code,
+    SELECT a.id, registry.id AS public_id, a.project_id, p.name AS project_name, p.code AS project_code,
          p.source_type, p.source_location,
          EXISTS (
            SELECT 1 FROM activity_log ci_setup
@@ -173,8 +179,8 @@ const queryBase = `
               AND ci_setup.action = 'project.github_ci_configured'
          ) AS github_ci_configured,
          a.scope, a.module_id, m.name AS module_name,
-         m.code AS module_code, a.tester_id, tester.name AS tester_name, tester.email AS tester_email,
-         lead.name AS lead_name, assigned_by.name AS assigned_by_name, a.test_types,
+         m.code AS module_code, a.tester_id, tester.name AS tester_name, tester.email AS tester_email, tester.role AS tester_role,
+         lead.name AS lead_name, assigned_by.name AS assigned_by_name, a.test_types, a.execution_mode,
          a.instructions, a.branch_name, a.due_date, a.status, a.created_at, a.updated_at,
          submission.id AS submission_id, submission.summary AS submission_summary,
          submission.findings AS submission_findings, submission.report_url AS submission_report_url,
@@ -189,6 +195,7 @@ const queryBase = `
          run.created_at AS run_created_at,
          review.decision AS review_decision, review.note AS review_note, review.created_at AS review_created_at
     FROM testing_assignments a
+       JOIN assignment_registry registry ON registry.source_kind = 'TESTING' AND registry.source_id = a.id
     JOIN projects p ON p.id = a.project_id
     LEFT JOIN modules m ON m.id = a.module_id AND m.project_id = a.project_id
     JOIN users tester ON tester.id = a.tester_id
@@ -218,11 +225,9 @@ export async function listTestingAssignmentsForUser(
   } else if (isTechLead(user.role)) {
     values.push(user.id);
     where += ` AND p.tech_lead_id = $${values.length}`;
-  } else if (user.role === roles.tester) {
+  } else {
     values.push(user.id);
     where += ` AND a.tester_id = $${values.length}`;
-  } else {
-    return [];
   }
   if (projectId !== undefined) {
     values.push(projectId);

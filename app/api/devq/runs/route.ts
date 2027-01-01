@@ -13,6 +13,10 @@ function parseInput(value: unknown): DevqShareInput | null {
   const body = value as Record<string, unknown>;
   const projectCode = String(body.projectCode ?? "").trim();
   const moduleCode = String(body.moduleCode ?? "").trim() || null;
+  const assignmentIdRaw = body.assignmentId === null || body.assignmentId === undefined || String(body.assignmentId).trim() === "" ? null : String(body.assignmentId).trim();
+  const assignmentId = assignmentIdRaw === null ? null : Number(assignmentIdRaw);
+  const assignmentKindRaw = body.assignmentKind === null || body.assignmentKind === undefined || String(body.assignmentKind).trim() === "" ? null : String(body.assignmentKind).trim().toUpperCase();
+  const assignmentKind = assignmentKindRaw === "PROJECT" || assignmentKindRaw === "MODULE" ? assignmentKindRaw : null;
   const status = body.status;
   const commandLabel = String(body.commandLabel ?? "").trim();
   const durationMs = body.durationMs;
@@ -20,6 +24,8 @@ function parseInput(value: unknown): DevqShareInput | null {
   const commitSha = String(body.commitSha ?? "").trim();
   const repository = String(body.repository ?? "").trim();
   if (!/^[A-Za-z0-9_-]{1,64}$/.test(projectCode) || (moduleCode && !/^[A-Za-z0-9_-]{1,64}$/.test(moduleCode))) return null;
+  if (assignmentIdRaw !== null && (!/^\d+$/.test(assignmentIdRaw) || !Number.isSafeInteger(assignmentId) || assignmentId! <= 0 || !assignmentKind)) return null;
+  if (assignmentIdRaw === null && assignmentKindRaw !== null) return null;
   if (status !== "PASSED" && status !== "FAILED") return null;
   if (!commandLabel || commandLabel.length > 120 || /[\r\n\0]/.test(commandLabel)) return null;
   if (typeof durationMs !== "number" || !Number.isSafeInteger(durationMs) || durationMs < 0 || durationMs > 10_800_000) return null;
@@ -36,7 +42,7 @@ function parseInput(value: unknown): DevqShareInput | null {
   if (testsTotal !== null && testsPassed !== null && testsFailed !== null && testsSkipped !== null &&
       testsTotal !== undefined && testsPassed !== undefined && testsFailed !== undefined && testsSkipped !== undefined &&
       testsPassed + testsFailed + testsSkipped > testsTotal) return null;
-  return { projectCode, moduleCode, status, commandLabel, durationMs, branch, commitSha, repository,
+  return { projectCode, moduleCode, assignmentId, assignmentKind, status, commandLabel, durationMs, branch, commitSha, repository,
     testsTotal: testsTotal ?? null, testsPassed: testsPassed ?? null, testsFailed: testsFailed ?? null, testsSkipped: testsSkipped ?? null };
 }
 

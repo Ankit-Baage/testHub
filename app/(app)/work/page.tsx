@@ -8,11 +8,12 @@ import { RecordTable } from "../../../components/ui/RecordTable";
 import { requireUser } from "../../../lib/auth/session";
 import { listOrganizationWorkItems } from "../../../lib/data/assignments";
 import { isAdmin, isTechLead, roles } from "../../../config/auth";
-import { LeadDashboard } from "../../../modules/lead/dashboard/LeadDashboard";
+import { LeadDashboard } from "../../../modules/tech-lead/dashboard/LeadDashboard";
 import { listTestingAssignmentsForUser } from "../../../lib/data/testing-assignments";
 import { TestingAssignmentsPanel } from "../../../features/testing-assignments/TestingAssignmentsPanel";
 import type { TestingAssignmentRow } from "../../../lib/data/testing-assignments";
-import { formatStatus } from "../../../lib/data/types";
+import { assignmentExecutionModeLabels, formatStatus } from "../../../lib/data/types";
+import { assignmentDetailHref } from "../../../lib/data/assignment-route";
 
 function LeadTestingAssignmentsSummary({ assignments }: { assignments: TestingAssignmentRow[] }) {
   const latest = assignments.reduce<TestingAssignmentRow | null>((current, assignment) => {
@@ -82,7 +83,10 @@ async function TeamWorkContent() {
             searchPlaceholder="Search modules, projects, assignees, or status..."
             rows={items.map((item) => ({
               id: item.id,
+              assignmentRef: String(item.publicId),
               projectId: item.projectId,
+              executionMode: assignmentExecutionModeLabels[item.executionMode],
+              assignmentBranch: item.assignmentBranch,
               module: `${item.moduleName} (${item.moduleCode})`,
               project: item.projectName,
               due: item.dueDate ? `Due ${item.dueDate}` : "",
@@ -98,7 +102,8 @@ async function TeamWorkContent() {
               reportUrl: item.latestReportUrl,
             }))}
             columns={[
-              { key: "module", header: "Module / project", kind: "link", href: "/projects/{projectId}/modules/{moduleId}", subKey: "project" },
+              { key: "module", header: "Module / project", kind: "link", href: "/assignments/{assignmentRef}", subKey: "project" },
+              { key: "executionMode", header: "Run method", subKey: "assignmentBranch" },
               { key: "due", header: "Due", kind: "muted" },
               { key: "assignee", header: tester ? "Assigned by" : "Assignee", subKey: "assignmentBy" },
               { key: "status", header: "Assignment", kind: "status" },
@@ -109,15 +114,15 @@ async function TeamWorkContent() {
             ]}
           />
           <div className="grid gap-3 p-3 md:hidden">{items.map((item) => <article key={item.id} className="rounded-2xl border border-line bg-surface p-4">
-            <div className="flex items-start justify-between gap-3"><div className="min-w-0"><Link href={`/projects/${item.projectId}/modules/${item.moduleId}`} className="block truncate text-sm font-semibold text-ink no-underline hover:text-brand">{item.moduleName} <span className="font-mono text-xs text-muted">({item.moduleCode})</span></Link><p className="mt-1 truncate text-xs text-muted">{item.projectName}</p></div><StatusBadge value={item.status} /></div>
+            <div className="flex items-start justify-between gap-3"><div className="min-w-0"><Link href={assignmentDetailHref(item.publicId)} className="block truncate text-sm font-semibold text-ink no-underline hover:text-brand">{item.moduleName} <span className="font-mono text-xs text-muted">({item.moduleCode})</span></Link><p className="mt-1 truncate text-xs text-muted">{item.projectName}</p></div><StatusBadge value={item.status} /></div>
             <dl className="mt-3 grid grid-cols-2 gap-3 text-xs"><div><dt className="font-semibold uppercase tracking-wide text-muted">{tester ? "Assigned by" : "Assignee"}</dt><dd className="mt-1 text-sm text-ink">{tester ? item.assignedByName : item.assigneeName}</dd></div><div><dt className="font-semibold uppercase tracking-wide text-muted">Due</dt><dd className="mt-1 text-sm text-ink">{item.dueDate ?? "—"}</dd></div></dl>
-            <div className="mt-3 border-t border-line pt-3 text-xs">{item.latestRunId ? <Link href={`/runs/${item.latestRunId}`} className="ui-link">Run #{item.latestRunId} · {item.latestRunStatus ?? "Unknown"}</Link> : <span className="text-muted">No linked run yet</span>}{item.latestReportUrl && <a className="ui-link ml-3" href={item.latestReportUrl} target="_blank" rel="noreferrer">CI report ↗</a>}</div>
+            <div className="mt-3 border-t border-line pt-3 text-xs"><p className="font-medium text-ink">Run method: {assignmentExecutionModeLabels[item.executionMode]}</p>{item.assignmentBranch && <p className="mt-1 font-mono text-muted">{item.assignmentBranch}</p>}{item.latestRunId ? <Link href={`/runs/${item.latestRunId}`} className="ui-link mt-2 inline-block">Run #{item.latestRunId} · {item.latestRunStatus ?? "Unknown"}</Link> : <p className="mt-2 text-muted">No linked run yet</p>}{item.latestReportUrl && <a className="ui-link ml-3" href={item.latestReportUrl} target="_blank" rel="noreferrer">CI report ↗</a>}</div>
           </article>)}</div>
         </>}
       </section>}
 
-      {lead ? <LeadTestingAssignmentsSummary assignments={testingAssignments} /> : testingAssignments.length > 0 && <TestingAssignmentsPanel assignments={testingAssignments} canReview={false} isTester={tester} currentUserId={user.id} title={admin ? "Organization testing assignments" : "My testing assignments"} showOpenWorkLink={false} />}
-      {tester && items.length === 0 && testingAssignments.length === 0 && <section className="ui-card p-5 text-sm text-muted">You don&apos;t have active module or testing assignments yet.</section>}
+      {lead ? <LeadTestingAssignmentsSummary assignments={testingAssignments} /> : testingAssignments.length > 0 && <TestingAssignmentsPanel assignments={testingAssignments} canReview={false} isTester={tester} currentUserId={user.id} title={admin ? "Organization testing assignments" : "My assignments"} showOpenWorkLink={false} />}
+      {tester && items.length === 0 && testingAssignments.length === 0 && <section className="ui-card p-5 text-sm text-muted">You don&apos;t have active assignments yet.</section>}
     </main>
   );
 }

@@ -71,12 +71,15 @@ const passed = outcomes.every((outcome) => outcome === "success");
 const baseUrl = process.env.TESTHUB_URL.replace(/\\/+$/, "");
 const branch = process.env.GITHUB_REF_NAME ?? "";
 const assignment = /^qa\\/assignment-(\\d+)$/.exec(branch);
+const workModuleAssignment = /^qa\\/work-module-(\\d+)$/.exec(branch);
+const workProjectAssignment = /^qa\\/work-project-(\\d+)$/.exec(branch);
 const reportUrl = process.env.GITHUB_RUN_URL;
 
 const payload = {
   projectId: Number(process.env.TESTHUB_PROJECT_ID),
   testingAssignmentId: assignment ? Number(assignment[1]) : null,
-  assignmentId: null,
+  assignmentId: workModuleAssignment || workProjectAssignment ? Number((workModuleAssignment || workProjectAssignment)[1]) : null,
+  assignmentKind: workProjectAssignment ? "PROJECT" : "MODULE",
   source: "github-actions",
   event: passed ? "RUN_COMPLETED" : "RUN_FAILED",
   externalId: 'run-' + process.env.GITHUB_RUN_ID + '-' + process.env.GITHUB_RUN_ATTEMPT,

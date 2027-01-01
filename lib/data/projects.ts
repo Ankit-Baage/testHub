@@ -6,7 +6,7 @@ import { isAdmin } from "../../config/auth";
 import { isTechLead } from "../../config/auth";
 import { loadVisibleProjectIds } from "./access";
 import type { ProjectSourceType } from "../projects/source";
-import type { ModulePhase, ProjectPhase } from "./types";
+import type { ModulePhase } from "./types";
 
 export type ProjectRow = {
   id: number;
@@ -14,7 +14,6 @@ export type ProjectRow = {
   code: string;
   description: string;
   status: string;
-  phase: ProjectPhase;
   isActive: boolean;
   sourceType: ProjectSourceType | null;
   sourceLocation: string | null;
@@ -45,7 +44,7 @@ export type ModuleRow = {
 };
 
 const PROJECT_COLUMNS = `p.id, p.name, p.code, p.description, p.status, p.is_active,
-  p.source_type, p.source_location, p.phase, p.created_at, p.updated_at`;
+  p.source_type, p.source_location, p.created_at, p.updated_at`;
 
 function mapProject(row: Record<string, unknown>): ProjectRow {
   return {
@@ -54,7 +53,6 @@ function mapProject(row: Record<string, unknown>): ProjectRow {
     code: String(row.code),
     description: String(row.description ?? ""),
     status: String(row.status),
-    phase: String(row.phase ?? "PLANNING") as ProjectPhase,
     isActive: Boolean(row.is_active),
     sourceType: (row.source_type as ProjectSourceType | null) ?? null,
     sourceLocation: row.source_location ? String(row.source_location) : null,
@@ -186,7 +184,7 @@ export async function getProjectById(
 
   const result = await pool.query(
     `SELECT id, name, code, description, status, is_active,
-            source_type, source_location, phase, created_at, updated_at
+            source_type, source_location, created_at, updated_at
        FROM projects
       WHERE id = $1 AND is_active = TRUE`,
     [projectId],
@@ -204,16 +202,15 @@ export async function createProject(input: {
   techLeadId?: number | null;
   sourceType?: ProjectSourceType | null;
   sourceLocation?: string | null;
-  phase?: ProjectPhase;
 }): Promise<ProjectRow> {
   const client = await pool.connect();
   try {
     await client.query("BEGIN");
     const result = await client.query(
-      `INSERT INTO projects (organization_id, name, code, description, created_by, tech_lead_id, source_type, source_location, phase)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
+      `INSERT INTO projects (organization_id, name, code, description, created_by, tech_lead_id, source_type, source_location)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING id, name, code, description, status, is_active,
-                 source_type, source_location, phase, created_at, updated_at`,
+                 source_type, source_location, created_at, updated_at`,
       [
         input.organizationId,
         input.name,
@@ -223,7 +220,6 @@ export async function createProject(input: {
         input.techLeadId ?? null,
         input.sourceType ?? null,
         input.sourceLocation ?? null,
-        input.phase ?? "PLANNING",
       ],
     );
     const project = mapProject(result.rows[0]);
@@ -243,27 +239,25 @@ export async function updateProject(input: {
   code: string;
   description: string;
   status: string;
-  phase?: ProjectPhase;
   sourceType?: ProjectSourceType | null;
   sourceLocation?: string | null;
   updateSource?: boolean;
 }): Promise<ProjectRow | null> {
   const result = await pool.query(
     `UPDATE projects
-        SET name = $2, code = $3, description = $4, status = $5, phase = $6,
-            source_type = CASE WHEN $7 THEN $8 ELSE source_type END,
-            source_location = CASE WHEN $7 THEN $9 ELSE source_location END,
+        SET name = $2, code = $3, description = $4, status = $5,
+            source_type = CASE WHEN $6 THEN $7 ELSE source_type END,
+            source_location = CASE WHEN $6 THEN $8 ELSE source_location END,
             updated_at = now()
       WHERE id = $1 AND is_active = TRUE
       RETURNING id, name, code, description, status, is_active,
-                source_type, source_location, phase, created_at, updated_at`,
+                source_type, source_location, created_at, updated_at`,
     [
       input.projectId,
       input.name,
       input.code,
       input.description,
       input.status,
-      input.phase ?? "PLANNING",
       Boolean(input.updateSource),
       input.sourceType ?? null,
       input.sourceLocation ?? null,
@@ -340,6 +334,13 @@ export async function listModulesForUser(user: AccessUser, projectId: number) {
            WHERE ta.module_id = m.id
              AND ta.assignee_id = $2
              AND ta.is_active = TRUE
+        )
+        OR EXISTS (
+          SELECT 1 FROM module_department_assignments da
+           WHERE da.module_id = m.id
+             AND da.project_id = m.project_id
+             AND da.assignee_id = $2
+             AND da.is_active = TRUE
         )
         OR EXISTS (
           SELECT 1 FROM testing_assignments qa

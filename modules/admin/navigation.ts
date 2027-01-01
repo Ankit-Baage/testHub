@@ -1,11 +1,6 @@
-import type { NavIcon } from "../../components/ui/NavLink";
+import type { WorkspaceNavigationGroup } from "../shared/navigation/types";
 
-export type AdminNavGroup = {
-  heading: string;
-  items: { href: string; label: string; icon: NavIcon }[];
-};
-
-export const adminNavigationGroups: AdminNavGroup[] = [
+export const adminNavigationGroups: WorkspaceNavigationGroup[] = [
   {
     heading: "Organization",
     items: [

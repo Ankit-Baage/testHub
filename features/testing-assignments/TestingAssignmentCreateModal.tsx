@@ -8,7 +8,7 @@ import { createTestingAssignmentAction } from "./actions";
 import { SelectField } from "../../components/ui/SelectField";
 import { TextAreaField } from "../../components/ui/TextAreaField";
 import { ActionStateToast } from "../../components/ui/ToastProvider";
-import { testingTypeLabels, testingTypes, type TestingType } from "../../lib/data/types";
+import { assignmentExecutionModeLabels, assignmentExecutionModes, testingTypeLabels, testingTypes, type AssignmentExecutionMode, type TestingType } from "../../lib/data/types";
 
 type Member = { id: string; name: string; designation: string; isSelf?: boolean };
 type Project = { id: number; name: string; code: string };
@@ -32,6 +32,7 @@ export function TestingAssignmentCreateModal({
   const [open, setOpen] = useState(false);
   const [projectId, setProjectId] = useState(initialProjectId === undefined ? "" : String(initialProjectId));
   const [scope, setScope] = useState(initialModuleId === undefined ? "PROJECT" : "MODULE");
+  const [executionMode, setExecutionMode] = useState<AssignmentExecutionMode>("LOCAL");
   const [state, formAction, pending] = useActionState(createTestingAssignmentAction, idleActionState);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const modalRef = useRef<HTMLElement>(null);
@@ -80,9 +81,11 @@ export function TestingAssignmentCreateModal({
                 <SelectField name="projectId" label="Project" required value={projectId} onValueChange={(value) => { if (value !== projectId) setScope("PROJECT"); setProjectId(value); }} options={[{ value: "", label: "Choose a project" }, ...projects.map((item) => ({ value: String(item.id), label: `${item.name} (${item.code})` }))]} />
                 <SelectField name="scope" label="Testing scope" value={scope} onValueChange={setScope} options={[{ value: "PROJECT", label: "Whole project" }, { value: "MODULE", label: "Specific module", disabled: !hasModuleOptions }]} />
                 {scope === "MODULE" && <SelectField key={`module-${projectId}`} name="moduleId" label="Module" required defaultValue={initialModuleId === undefined ? "" : String(initialModuleId)} options={[{ value: "", label: "Choose a module" }, ...projectModules.map((item) => ({ value: String(item.id), label: `${item.name} (${item.code})` }))]} />}
-                <SelectField name="testerId" label="Assigned to" required defaultValue="" options={[{ value: "", label: testers.length ? "Choose a tester or yourself" : "No active testers in this team" }, ...testers.map((member) => ({ value: member.id, label: `${member.name}${member.isSelf ? " · You (Tech Lead)" : ` · ${member.designation || "Tester"}`}` }))]} />
+                <SelectField name="testerId" label="Assigned to" required defaultValue="" options={[{ value: "", label: testers.length ? "Choose a team member or yourself" : "No active team members" }, ...testers.map((member) => ({ value: member.id, label: `${member.name}${member.isSelf ? " · You (Tech Lead)" : ` · ${member.designation || "Team member"}`}` }))]} />
+                <SelectField name="executionMode" label="How should this work be completed?" required value={executionMode} onValueChange={(value) => setExecutionMode(value as AssignmentExecutionMode)} options={assignmentExecutionModes.map((value) => ({ value, label: assignmentExecutionModeLabels[value] }))} />
                 <label className="block text-sm"><span className="ui-label">Due date (optional)</span><input type="date" name="dueDate" className="ui-input w-full" /></label>
               </div>
+              <p className="-mt-2 text-xs leading-5 text-muted">Local run records a DevQ result from the member’s computer. GitHub Actions prepares an assignment branch and records its CI result.</p>
               <fieldset className="rounded-2xl border border-line bg-surface-2/50 p-4">
                 <legend className="px-1 text-sm font-semibold text-ink">Testing types</legend>
                 <p className="mb-3 text-xs text-muted">Choose every type requested for this assignment.</p>

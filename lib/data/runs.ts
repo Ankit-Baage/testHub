@@ -30,6 +30,7 @@ export type RunRow = {
   moduleCode: string | null;
   assignmentId: number | null;
   testingAssignmentId: number | null;
+  testingAssignmentPublicId: number | null;
   externalSource: string;
   externalRunId: string;
   externalActor: string;
@@ -73,6 +74,7 @@ function mapRun(row: Record<string, unknown>): RunRow {
     moduleCode: row.module_code ? String(row.module_code) : null,
     assignmentId: row.assignment_id === null ? null : Number(row.assignment_id),
     testingAssignmentId: row.testing_assignment_id === null ? null : Number(row.testing_assignment_id),
+    testingAssignmentPublicId: row.testing_assignment_public_id === null ? null : Number(row.testing_assignment_public_id),
     externalSource: String(row.external_source ?? ""),
     externalRunId: String(row.external_run_id ?? ""),
     externalActor: String(row.external_actor ?? ""),
@@ -96,12 +98,15 @@ const select = `
          r.triggered_by, u.name AS triggered_by_name,
          r.started_at, r.finished_at, r.cancel_requested_at, r.created_at, r.updated_at,
          r.module_id, m.name AS module_name, m.code AS module_code,
-         r.assignment_id, r.testing_assignment_id, r.external_source, r.external_run_id, r.external_actor,
+         r.assignment_id, r.testing_assignment_id, assignment_registry.id AS testing_assignment_public_id,
+         r.external_source, r.external_run_id, r.external_actor,
          r.branch, r.commit_sha, r.pull_request_url, r.report_url, r.minimum_gate_status,
          r.test_suite_status, r.tests_total, r.tests_passed, r.tests_failed, r.tests_skipped
     FROM test_runs r
     JOIN projects p ON p.id = r.project_id
     LEFT JOIN modules m ON m.id = r.module_id
+    LEFT JOIN assignment_registry ON assignment_registry.source_kind = 'TESTING'
+      AND assignment_registry.source_id = r.testing_assignment_id
     LEFT JOIN users u ON u.id = r.triggered_by`;
 
 export async function listRunsForUser(user: AccessUser, projectId?: number): Promise<RunRow[]> {

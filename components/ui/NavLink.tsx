@@ -28,6 +28,7 @@ export type NavIcon =
   | "projects"
   | "testCases"
   | "testingAssignments"
+  | "assignments"
   | "aiDrafts"
   | "runs"
   | "repoRuns"
@@ -47,6 +48,7 @@ const icons: Record<NavIcon, LucideIcon> = {
   projects: FolderKanban,
   testCases: ListChecks,
   testingAssignments: ClipboardCheck,
+  assignments: ListChecks,
   aiDrafts: Sparkles,
   runs: PlayCircle,
   repoRuns: GitBranch,
